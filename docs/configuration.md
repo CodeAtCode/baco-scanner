@@ -130,6 +130,35 @@ enable_cve_bootstrap = true
 enable_hunt_prompts = true
 ```
 
+#### Suppressions File
+
+An optional TOML file that filters out known false positives before reporting:
+
+```toml
+# suppressions.toml
+[[suppression]]
+file_path = "src/lib_json/json_value.cpp"
+cwe_id = "CWE-120"
+line = 128
+reason = "destination size clamped by preceding malloc"
+```
+
+Enable it in `[scanner]`:
+
+```toml
+[scanner]
+# ...
+suppressions_file = "suppressions.toml"
+```
+
+**Matching rules:**
+- `file_path`: suffix match (finding path must end with this value)
+- `cwe_id`: prefix match (finding CWE must start with this value)
+- `line`: optional; when set, finding line must be within ±5 lines
+- `reason`: required; shown in suppression logs
+
+A finding with `line_number = None` never matches a line-constrained entry.
+
 | Flag | Default | Side effects |
 | --- | --- | --- |
 | `early_termination_threshold` | `1000.0` | None |
@@ -207,7 +236,7 @@ enabled = false
 
 BACO supports single or multiple models per phase. When multiple models are configured, they are used in round-robin fashion to distribute load across different models/providers.
 
-**Default temperature:** `0.5` (controlled randomness for better security analysis)
+**Default temperature:** `0.0` (deterministic — repeated scans of an unchanged tree produce comparable findings; set an explicit value when you want sampling variance)
 
 **Default max_reasoning_tokens:** unset (`None` — no cap unless configured)
 
@@ -220,7 +249,7 @@ timeout_secs = 60
 max_retries = 3
 retry_backoff_ms = 1000
 max_concurrent = 4
-temperature = 0.5
+temperature = 0.0
 enable_llm_cache = false
 cache_dir = null
 ```
@@ -258,7 +287,7 @@ Timeout configuration operates at two levels:
 - Max retries: Configured via `[llm] max_retries` (default: 3)
 - Source: `src/llm/mod.rs:254-269`
 
-Retries are bounded; after exhausting retries on one model, the client fails over to the next configured model (if multiple models are specified).
+Retries are bounded; after exhausting retries on one model, the client fails over to the next configured model (if multiple models are specified). Within a single scan, a model that is exhausted consecutively `BREAKER_THRESHOLD` (3) times is skipped by the circuit breaker for the rest of the run instead of being retried first on every request.
 
 **Single model:**
 ```toml
@@ -266,7 +295,7 @@ Retries are bounded; after exhausting retries on one model, the client fails ove
 base_url = "https://api.mistral.ai/v1"
 api_key = "${MISTRAL_API_KEY}"  # or set env var
 model = "mistral-small"
-temperature = 0.5
+temperature = 0.0
 max_reasoning_tokens = 2048
 ```
 

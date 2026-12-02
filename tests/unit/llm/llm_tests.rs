@@ -29,7 +29,7 @@ fn test_llm_config_default() {
     assert_eq!(config.timeout, 30);
     assert_eq!(config.max_retries, 3);
     assert_eq!(config.retry_backoff_ms, 1000);
-    assert_eq!(config.temperature, 0.5);
+    assert_eq!(config.temperature, 0.0);
     assert!(config.max_reasoning_tokens.is_none());
 }
 
@@ -514,11 +514,11 @@ fn test_llm_config_single_canonical_default_max_concurrent() {
 
 #[test]
 fn test_llm_config_default_temperature() {
-    // Verify that temperature defaults to 0.5
+    // Verify that temperature defaults to 0.0 (deterministic)
     let config = LlmConfig::default();
     assert_eq!(
-        config.temperature, 0.5,
-        "LlmConfig default temperature must be 0.5"
+        config.temperature, 0.0,
+        "LlmConfig default temperature must be 0.0"
     );
 }
 

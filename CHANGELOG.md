@@ -7,17 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Added
 - Taint-mode semgrep presets for JavaScript (`presets/javascript.toml`) and Go (`presets/go.toml`), with taint-source/sink rules for SQLi, command injection, and path traversal
 - Taint-mode rules added to existing PHP and Python presets
 - `max_target_bytes` config field under `[scanner.semgrep]` to cap file size passed to semgrep via `--max-target-bytes`
 - Incremental scanning: `[scanner] incremental_scan = true` (requires `prior_runs.enabled = true`) skips LLM analysis for files unchanged since the last completed run and carries their previous findings forward; the changed/unchanged decision hashes every file, comparison uses one predicate for both the restriction and the carry, and `<output>/file-hashes.json` is written only after a scan completes fully
 - Graduated verification gate: individual check results (reachability, controllability, preconditions, context, impact) are recorded separately instead of a single binary kill
+- LLM circuit breaker: a model that fails 3 times consecutively is demoted to the end of the failover order for the rest of the run instead of stalling every call until timeout
+- `suppressions_file` under `[scanner]`: persistent TOML suppressions that filter recurring findings before severity counting, reporting, and evidence tiers
 
 ### Changed
 - Default `project.languages` in `config.example.toml` expanded from `["c", "python"]` to include `go`, `javascript`, `php`
 - Semgrep runner no longer aborts the entire scan on a non-zero exit code; partial JSON findings from stdout are preserved
 - Verification gate downgrades to `NeedsReview` instead of `FalsePositive` when a single check fails, preserving incremental evidence
+- Default runtime LLM temperature reduced from 0.5 to 0.0 so repeated scans on the same input produce identical findings
+- Agent verifications that reach the turn limit are marked `NeedsReview` instead of being counted as supported findings
+- Hunt prompt domains are derived from the `prompts/hunt/` directory (one domain per `.md` file stem); adding a prompt module no longer requires a code change
 
 ### Removed
 - Experimental pipeline tier: the `CpgSlice`, `RuleSynthesis`, `SecurityAgentVerification`, `ThreatModeling`, `AutoPatching`, `PocCompiler`, `ExploitSynth`, and `VariantSearch` phases, along with the `[scanner] profile` option and their configuration and LLM-phase slots. The pipeline is now a fixed 15-phase core (3 parallel + 12 sequential); `Validate` is a core phase.
@@ -25,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Finding ID collisions: `generate_id` now includes `rule_id` and a snippet discriminator byte in the hash, preventing distinct vulnerabilities on the same file/line/CWE from sharing an ID
 - `generate_id` distinguishes `None` from `Some("")` snippets via a discriminator byte
+- Resumed scans produce the same outputs as fresh scans (markdown report, evidence tiers, suppression filtering) instead of only `findings.json`
+- Hunt prompt loader no longer silently drops on-disk modules (`memory_safety` and `authz_absence` existed but were never loaded)
+- Diff tests no longer resolve the external `v1.0.0` tag; they generate hermetic temporary rev-specs
 
 ## [1.1.0] - 2026-09-15
 

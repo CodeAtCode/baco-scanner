@@ -7,10 +7,31 @@
 //! - get_hunt_prompt() for non-existent domains
 
 use baco::prompt::PromptEngine;
+use tempfile::TempDir;
 
 // ============================================================================
 // PromptEngine Hunt Prompt Tests
 // ============================================================================
+
+/// Every prompts/hunt/*.md file must surface as its own domain: the loader
+/// must derive domains from the directory, not from a hard-coded name list.
+#[test]
+fn test_load_hunt_prompts_picks_up_new_domain_files() {
+    let temp = TempDir::new().expect("temp dir");
+    let hunt_dir = temp.path().join("hunt");
+    std::fs::create_dir_all(&hunt_dir).expect("create hunt dir");
+    std::fs::write(
+        hunt_dir.join("prototype_pollution.md"),
+        "HUNT FOR prototype pollution sinks",
+    )
+    .expect("write prompt file");
+
+    let loaded = baco::prompt::load_hunt_prompts(Some(temp.path().to_str().unwrap()));
+    let content = loaded
+        .get("prototype_pollution")
+        .expect("new .md file must surface as its own hunt domain");
+    assert!(content.contains("prototype pollution"));
+}
 
 #[test]
 fn test_engine_has_hunt_domains_after_loading() {
@@ -212,4 +233,58 @@ fn test_engine_get_hunt_prompt_authz_absence() {
     assert!(result.is_some(), "authz_absence hunt prompt must load");
     let prompt = result.unwrap();
     assert!(!prompt.is_empty());
+}
+
+// Three-way consistency guard: the hunt domains declared as files on disk, the
+// domains the loader actually reads, and the domains the router registry declares
+// must be the same set. loader.rs's array was the source that silently dropped
+// memory_safety and authz_absence while registry.toml and the files were correct —
+// this test makes that drift class a build failure instead of a silent gap.
+
+#[test]
+fn test_hunt_domains_consistent_across_files_loader_and_registry() {
+    use std::collections::BTreeSet;
+
+    let mut files: BTreeSet<String> = BTreeSet::new();
+    for entry in std::fs::read_dir("prompts/hunt").expect("prompts/hunt must exist") {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) == Some("md") {
+            files.insert(path.file_stem().unwrap().to_string_lossy().to_string());
+        }
+    }
+    assert!(
+        !files.is_empty(),
+        "no hunt prompt files found under prompts/hunt/"
+    );
+
+    let loaded = baco::prompt::load_hunt_prompts(Some("prompts"));
+    let loader_domains: BTreeSet<String> = loaded.keys().cloned().collect();
+
+    let registry_raw =
+        std::fs::read_to_string("src/router/registry.toml").expect("registry.toml must exist");
+    let registry: toml::Value = toml::from_str(&registry_raw).unwrap();
+    let registry_domains: BTreeSet<String> = registry["router"]["domains"]
+        .as_table()
+        .expect("[router.domains] table")
+        .keys()
+        .cloned()
+        .collect();
+
+    assert_eq!(
+        files, loader_domains,
+        "prompts/hunt/*.md files and load_hunt_prompts domains diverged — a file is missing \
+         from the loader array or a loader entry has no file"
+    );
+    assert_eq!(
+        loader_domains, registry_domains,
+        "load_hunt_prompts domains and registry [router.domains] diverged — update both or \
+         derive one from the other"
+    );
+
+    for (domain, content) in &loaded {
+        assert!(
+            !content.trim().is_empty(),
+            "hunt prompt '{domain}' loaded empty — the file exists but could not be read"
+        );
+    }
 }

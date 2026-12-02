@@ -353,6 +353,22 @@ impl ScannerConfig {
                 message: format!("Project path does not exist: {}", self.project.path),
             });
         }
+        // Validate suppressions_file if set
+        if let Some(ref suppressions_path) = self.scanner.suppressions_file {
+            if suppressions_path.is_empty() {
+                return Err(ConfigError::Validation {
+                    field: "scanner.suppressions_file".to_string(),
+                    message: "must not be empty string".to_string(),
+                });
+            }
+            let path = PathBuf::from(suppressions_path);
+            if !path.exists() {
+                return Err(ConfigError::Validation {
+                    field: "scanner.suppressions_file".to_string(),
+                    message: format!("Suppressions file does not exist: {}", suppressions_path),
+                });
+            }
+        }
         Self::validate_prompt_overrides(&self.llm.phases.prompt_overrides)?;
         if which::which("semgrep").is_err() {
             return Err(ConfigError::MissingDependency {

@@ -186,7 +186,7 @@ timeout_secs = 60
 max_concurrent = 4
 
 # LLM temperature for generation
-temperature = 0.5
+temperature = 0.0
 
 # LLM phases configuration
 [llm.phases.discovery]

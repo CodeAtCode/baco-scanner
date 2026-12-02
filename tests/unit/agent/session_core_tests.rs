@@ -1479,3 +1479,63 @@ fn test_parse_agent_verdict_plain_text_falls_back() {
     assert!(!verdict.test_passed);
     assert_eq!(verdict.log, "Error: sandbox unavailable");
 }
+
+// Verification outcome honesty: an agent run that ended without a final verdict
+// (max turns reached, or LLM error mid-run) must not be read as a compile/test
+// failure — a partial run is not evidence.
+
+use baco::agent::session::{AgentVerdict, resolve_verification_outcome};
+
+fn verdict(compiled: bool, test_passed: bool, log: &str) -> AgentVerdict {
+    AgentVerdict {
+        compiled,
+        test_passed,
+        log: log.to_string(),
+    }
+}
+
+#[test]
+fn test_outcome_complete_confirmed() {
+    let v = verdict(true, true, "PoC reproduced the overflow");
+    let (status, notes) = resolve_verification_outcome(None, &v);
+    assert_eq!(status, Some(VerificationStatus::Confirmed));
+    assert!(notes.starts_with("compiled=true, test_passed=true\n\n"));
+    assert!(notes.contains("PoC reproduced the overflow"));
+}
+
+#[test]
+fn test_outcome_complete_not_reproduced_is_needs_review() {
+    let v = verdict(false, false, "test did not compile");
+    let (status, notes) = resolve_verification_outcome(None, &v);
+    assert_eq!(status, Some(VerificationStatus::NeedsReview));
+    assert!(notes.starts_with("compiled=false, test_passed=false\n\n"));
+}
+
+#[test]
+fn test_outcome_max_turns_is_incomplete_needs_review() {
+    let v = verdict(false, false, "");
+    let (status, notes) =
+        resolve_verification_outcome(Some("max turns (10) reached without a final verdict"), &v);
+    assert_eq!(status, Some(VerificationStatus::NeedsReview));
+    assert!(notes.starts_with("verification incomplete: max turns (10) reached"));
+}
+
+#[test]
+fn test_outcome_partial_log_never_confirms() {
+    // A partial log that happens to contain verdict-protocol text must not confirm.
+    let v = verdict(true, true, "compiled=true emitted mid-run, PoC unfinished");
+    let (status, _) =
+        resolve_verification_outcome(Some("max turns (10) reached without a final verdict"), &v);
+    assert_eq!(status, Some(VerificationStatus::NeedsReview));
+}
+
+#[test]
+fn test_outcome_llm_error_is_incomplete() {
+    let v = verdict(false, false, "Error: request timeout");
+    let (status, notes) = resolve_verification_outcome(
+        Some("verification aborted by LLM error: request timeout"),
+        &v,
+    );
+    assert_eq!(status, Some(VerificationStatus::NeedsReview));
+    assert!(notes.starts_with("verification incomplete: verification aborted by LLM error"));
+}

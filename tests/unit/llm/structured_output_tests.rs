@@ -63,7 +63,7 @@ fn test_chat_endpoint_normalization() {
 #[test]
 fn test_llm_config_default_temperature() {
     let config = llm::LlmConfig::default();
-    assert_eq!(config.temperature, 0.5);
+    assert_eq!(config.temperature, 0.0);
 }
 
 // ============================================================================

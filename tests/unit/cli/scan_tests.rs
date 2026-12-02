@@ -1,7 +1,9 @@
 //! Unit tests for `baco::cli::scan` helper functions.
 
 use baco::checkpoint::ScanPhase;
-use baco::cli::scan::{checkpoint_path_to_str, format_phase, print_scan_summary, run_dry_run};
+use baco::cli::scan::{
+    checkpoint_path_to_str, finalize_scan_output, format_phase, print_scan_summary, run_dry_run,
+};
 use baco::config::ScannerConfig;
 use baco::findings::{Severity, VulnerabilityFinding};
 use std::path::PathBuf;
@@ -150,4 +152,83 @@ fn test_checkpoint_path_to_str_invalid_utf8() {
     assert!(result.is_err(), "Should return Err for non-UTF8 path");
     let err_msg = result.unwrap_err();
     assert!(err_msg.contains("checkpoint path is not valid UTF-8"));
+}
+
+/// Resume-path output tail: findings must pass through the same summary flow as
+/// a fresh scan — suppressions applied from the config, findings.json and
+/// findings.md written from the filtered set.
+#[test]
+fn test_finalize_scan_output_applies_suppressions_and_writes_reports() {
+    let temp = TempDir::new().expect("temp dir");
+    let sup_path = temp.path().join("suppressions.toml");
+    std::fs::write(
+        &sup_path,
+        "[[suppression]]\n\
+         file_path = \"src/main.rs\"\n\
+         cwe_id = \"CWE-89\"\n\
+         reason = \"known false positive: parameterized query upstream\"\n",
+    )
+    .expect("write suppressions");
+
+    let out_dir = temp.path().join("out");
+    std::fs::create_dir_all(&out_dir).expect("create output dir");
+    let mut config = ScannerConfig::default();
+    config.output.dir = out_dir.to_string_lossy().to_string();
+    config.output.evidence_gate = false;
+    config.project.name = "resume-project".to_string();
+    config.scanner.suppressions_file = Some(sup_path.to_string_lossy().to_string());
+
+    let findings = vec![
+        VulnerabilityFinding {
+            id: "sup-1".to_string(),
+            title: "SQL Injection".to_string(),
+            description: "matches the suppression entry".to_string(),
+            severity: Severity::Critical,
+            confidence_score: 0.9,
+            cwe_id: Some("CWE-89".to_string()),
+            file_path: "src/main.rs".to_string(),
+            line_number: Some(42),
+            ..Default::default()
+        },
+        VulnerabilityFinding {
+            id: "keep-1".to_string(),
+            title: "XSS".to_string(),
+            description: "unrelated finding".to_string(),
+            severity: Severity::High,
+            confidence_score: 0.8,
+            cwe_id: Some("CWE-79".to_string()),
+            file_path: "src/handler.rs".to_string(),
+            line_number: Some(100),
+            ..Default::default()
+        },
+    ];
+
+    let result = finalize_scan_output(&findings, &config, &out_dir, true);
+    assert!(
+        result.is_ok(),
+        "finalize_scan_output should succeed: {result:?}"
+    );
+
+    let json_content =
+        std::fs::read_to_string(out_dir.join("findings.json")).expect("findings.json written");
+    assert!(json_content.contains("keep-1"), "kept finding must survive");
+    assert!(
+        !json_content.contains("sup-1"),
+        "suppressed finding must not reach findings.json"
+    );
+
+    let md_content =
+        std::fs::read_to_string(out_dir.join("findings.md")).expect("findings.md written");
+    assert!(
+        md_content.contains("XSS"),
+        "kept finding's title in markdown"
+    );
+    assert!(
+        md_content.contains("**Total Findings:** 1"),
+        "markdown counts only kept findings"
+    );
+    assert!(
+        !md_content.contains("SQL Injection"),
+        "suppressed finding's title must not reach findings.md"
+    );
 }

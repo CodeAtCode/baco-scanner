@@ -6,6 +6,7 @@ mod analysis_helpers_tests;
 mod ast_anchor_languages_tests;
 mod ast_line_anchor_tests;
 mod cache_tests;
+mod circuit_breaker_tests;
 mod client_infra_tests;
 pub mod client_tests;
 mod core_edge_tests;

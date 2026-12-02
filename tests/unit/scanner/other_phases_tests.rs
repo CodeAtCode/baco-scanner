@@ -1363,7 +1363,10 @@ async fn test_root_cause_dedup_with_findings() {
     let result = run_phase(&scanner, phase_config).await;
     assert!(result.is_ok());
     let (updated, _, _) = result.unwrap();
-    assert!(updated.len() <= findings.len());
+    // Both findings share title, file path and code snippet, so the SHA256
+    // root-cause key is identical: keep-first must leave exactly dedup-1.
+    assert_eq!(updated.len(), 1);
+    assert_eq!(updated[0].id, "dedup-1");
 }
 
 // TicketCrossRef with empty systems (no-op but not skipped)

@@ -5,6 +5,7 @@ pub mod core;
 pub mod env;
 pub mod helpers;
 pub mod orchestrator;
+pub mod suppressions;
 
 pub use orchestrator::{skipped_sequential_phase_names, structural_dedup};
 pub mod phase_spec;

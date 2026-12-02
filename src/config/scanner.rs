@@ -19,6 +19,11 @@ pub struct ScannerSettings {
     /// carried findings are read from the run store. Default: false.
     #[serde(default)]
     pub incremental_scan: bool,
+    /// Optional path to a TOML file containing suppression entries.
+    /// When set, findings matching the suppression criteria are filtered
+    /// out before reporting. Default: None.
+    #[serde(default)]
+    pub suppressions_file: Option<String>,
 }
 
 impl Default for ScannerSettings {
@@ -29,6 +34,7 @@ impl Default for ScannerSettings {
             semgrep: SemgrepSettings::default(),
             performance: PerformanceSettings::default(),
             incremental_scan: false,
+            suppressions_file: None,
         }
     }
 }

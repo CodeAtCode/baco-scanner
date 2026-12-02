@@ -164,7 +164,28 @@ fn test_search_k_larger_than_available() {
     let results = kb.search("vulnerability", 1000);
 
     assert!(!results.is_empty());
-    assert!(results.len() <= kb.len());
+    let capped = kb.search("vulnerability", kb.len());
+    assert_eq!(
+        results.len(),
+        capped.len(),
+        "k above the document count must cap, not change the result set"
+    );
+    let same_order = results
+        .iter()
+        .zip(capped.iter())
+        .all(|(a, b)| a.cwe_id == b.cwe_id);
+    assert!(
+        same_order,
+        "ranking at k above available must match ranking at k = document count"
+    );
+    // Absolute cap check below the match count: asking for m-1 of m matches
+    // must return exactly m-1, not one fewer again.
+    let below = kb.search("vulnerability", results.len() - 1);
+    assert_eq!(
+        below.len(),
+        results.len() - 1,
+        "k below the match count must cap at exactly k"
+    );
 }
 
 #[test]

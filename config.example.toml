@@ -41,6 +41,22 @@ exclude_paths = ["tests/", "docs/", "target/"]
 # written only after a scan completes fully, so an interrupted scan never
 # marks files as already analyzed.
 incremental_scan = false
+# Optional path to a TOML file containing suppression entries.
+# When set, findings matching the suppression criteria are filtered
+# out before reporting. The file format uses [[suppression]] arrays:
+#
+# [[suppression]]
+# file_path = "src/lib_json/json_value.cpp"
+# cwe_id = "CWE-120"
+# line = 128
+# reason = "destination size clamped by preceding malloc"
+#
+# Matching rules:
+# - file_path: suffix match (finding path must end with this value)
+# - cwe_id: prefix match (finding CWE must start with this value)
+# - line: optional; ±5 line tolerance when set
+# - reason: required; shown in suppression logs
+# suppressions_file = "suppressions.toml"
 
 [scanner.semgrep]
 # Rulesets can be a single string or an array of strings
@@ -118,8 +134,8 @@ retry_backoff_ms = 2000
 # Maximum concurrent LLM requests (default: 4)
 max_concurrent = 4
 # LLM temperature for response randomness (0.0 = deterministic, 1.0 = creative)
-# Default: 0.5 for security scanner determinism
-temperature = 0.5
+# Runtime default is 0.0; set an explicit value only when you want sampling variance
+temperature = 0.0
 # Enable LLM response caching to avoid redundant API calls
 enable_llm_cache = false
 # P2.1: Truncated generation — caps reasoning tokens before forcing final answer

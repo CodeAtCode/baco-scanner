@@ -400,12 +400,17 @@ impl AgentSession {
         let mut test_source_path = None;
         let mut compile_path = None;
         let mut tools_used = Vec::new();
+        let mut incomplete_reason: Option<String> = None;
 
         loop {
             turn += 1;
             if turn > self.max_turns {
                 turn -= 1;
                 tracing::warn!("Max turns ({}) during verification", self.max_turns);
+                incomplete_reason = Some(format!(
+                    "max turns ({}) reached without a final verdict",
+                    self.max_turns
+                ));
                 break;
             }
 
@@ -454,23 +459,17 @@ impl AgentSession {
                 Err(e) => {
                     test_log = format!("Error: {}", e);
                     tracing::error!("LLM verification error turn {}: {}", turn, e);
+                    incomplete_reason = Some(format!("verification aborted by LLM error: {}", e));
                     break;
                 }
             }
         }
 
         let verdict = parse_agent_verdict(&test_log);
-        let confirmed = verdict.compiled && verdict.test_passed;
         let mut verified_finding = finding.clone();
-        verified_finding.verification_status = Some(if confirmed {
-            crate::findings::VerificationStatus::Confirmed
-        } else {
-            crate::findings::VerificationStatus::NeedsReview
-        });
-        verified_finding.verification_notes = Some(format!(
-            "compiled={}, test_passed={}\n\n{}",
-            verdict.compiled, verdict.test_passed, verdict.log
-        ));
+        let (status, notes) = resolve_verification_outcome(incomplete_reason.as_deref(), &verdict);
+        verified_finding.verification_status = status;
+        verified_finding.verification_notes = Some(notes);
 
         Ok(AgentFinding {
             finding: verified_finding,
@@ -492,6 +491,36 @@ pub struct AgentVerdict {
     pub compiled: bool,
     pub test_passed: bool,
     pub log: String,
+}
+
+/// Outcome of an agent verification run: the status to record and the notes to keep.
+///
+/// `incomplete_reason` is `Some` when the loop ended without a final verdict — max
+/// turns reached, or an LLM error mid-run. A partial run is not evidence: verdict
+/// flags parsed from a truncated log say nothing about the finding, so the status
+/// is always NeedsReview and the notes lead with the reason.
+pub fn resolve_verification_outcome(
+    incomplete_reason: Option<&str>,
+    verdict: &AgentVerdict,
+) -> (Option<crate::findings::VerificationStatus>, String) {
+    if let Some(reason) = incomplete_reason {
+        return (
+            Some(crate::findings::VerificationStatus::NeedsReview),
+            format!("verification incomplete: {}\n\n{}", reason, verdict.log),
+        );
+    }
+    let status = if verdict.compiled && verdict.test_passed {
+        crate::findings::VerificationStatus::Confirmed
+    } else {
+        crate::findings::VerificationStatus::NeedsReview
+    };
+    (
+        Some(status),
+        format!(
+            "compiled={}, test_passed={}\n\n{}",
+            verdict.compiled, verdict.test_passed, verdict.log
+        ),
+    )
 }
 
 /// Models emit either the documented key=value protocol (`compiled=true`) or a

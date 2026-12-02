@@ -35,33 +35,55 @@ pub fn load_phase_prompts(base_path: Option<&str>) -> HashMap<String, String> {
     prompts
 }
 
-/// Load hunt domain prompts from prompts/hunt/*.md files
+/// Load hunt domain prompts from prompts/hunt/*.md files.
+///
+/// Domains are derived from the directory: every `.md` file becomes a domain
+/// named after its stem. A new prompt file needs no loader change — a
+/// hard-coded domain list here is what silently dropped memory_safety and
+/// authz_absence when their files were added.
 pub fn load_hunt_prompts(base_path: Option<&str>) -> HashMap<String, String> {
     let mut prompts = HashMap::new();
     let base = base_path.unwrap_or("prompts");
     let hunt_dir = Path::new(base).join("hunt");
 
-    let hunt_domains = [
-        ("injection", "injection.md"),
-        ("auth", "auth.md"),
-        ("authz_absence", "authz_absence.md"),
-        ("xss", "xss.md"),
-        ("path_traversal", "path_traversal.md"),
-        ("crypto", "crypto.md"),
-        ("resource", "resource.md"),
-        ("deserialization", "deserialization.md"),
-        ("memory_safety", "memory_safety.md"),
-    ];
+    let mut domain_files: Vec<(String, std::path::PathBuf)> = match fs::read_dir(&hunt_dir) {
+        Ok(entries) => entries
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "md"))
+            .map(|entry| {
+                let path = entry.path();
+                let domain = path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                (domain, path)
+            })
+            .filter(|(domain, _)| !domain.is_empty())
+            .collect(),
+        Err(e) => {
+            tracing::warn!(
+                "Warning: Could not read hunt prompts directory {:?}: {}",
+                hunt_dir,
+                e
+            );
+            Vec::new()
+        }
+    };
+    domain_files.sort();
 
-    for (domain_name, filename) in hunt_domains {
-        let filepath = hunt_dir.join(filename);
+    for (domain_name, filepath) in domain_files {
         let clean_content = fs::read_to_string(&filepath)
             .map(|content| content.trim().to_string())
-            .unwrap_or_else(|_| {
-                tracing::warn!("Warning: Could not load hunt prompt file: {:?}", filepath);
+            .unwrap_or_else(|e| {
+                tracing::warn!(
+                    "Warning: Could not load hunt prompt file {:?}: {}",
+                    filepath,
+                    e
+                );
                 String::new()
             });
-        prompts.insert(domain_name.to_string(), clean_content);
+        prompts.insert(domain_name, clean_content);
     }
 
     prompts

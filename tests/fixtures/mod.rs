@@ -50,6 +50,7 @@ pub fn create_test_config() -> ScannerConfig {
             max_file_size_kb: 1024,
             exclude_paths: vec![],
             incremental_scan: false,
+            suppressions_file: None,
 
             semgrep: SemgrepSettings {
                 ..Default::default()

@@ -1,6 +1,6 @@
 use crate::agent::ToolCall;
 pub use crate::error::ScanError;
-use crate::llm::metrics::LlmMetricsTracker;
+pub use crate::llm::metrics::LlmMetricsTracker;
 use crate::rate_limiter::RateLimiter;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -36,8 +36,13 @@ fn default_max_concurrent() -> usize {
     4
 }
 
+/// Default temperature is deterministic (0.0) so repeated scans of an
+/// unchanged tree yield comparable findings; phases that want sampling
+/// variance set explicit overrides (e.g. static_analysis sampling uses 0.8).
+pub const DEFAULT_RUNTIME_TEMPERATURE: f32 = 0.0;
+
 fn default_runtime_temperature() -> f32 {
-    0.5
+    DEFAULT_RUNTIME_TEMPERATURE
 }
 
 /// Build the chat-completions endpoint, tolerating base URLs that already
@@ -164,7 +169,7 @@ impl Default for LlmConfig {
             timeout: 30,
             max_retries: 3,
             retry_backoff_ms: 1000,
-            temperature: 0.5,
+            temperature: DEFAULT_RUNTIME_TEMPERATURE,
             max_reasoning_tokens: None,
             enable_llm_cache: false,
             cache_dir: None,
@@ -195,6 +200,36 @@ pub struct LlmClient {
     models: Option<Arc<AtomicModelSelector>>,
     metrics_tracker: Option<LlmMetricsTracker>,
     rate_limiter: Arc<RateLimiter>,
+    /// Circuit breaker: consecutive exhaustion counts per model
+    breaker: Arc<std::sync::Mutex<std::collections::HashMap<String, u32>>>,
+}
+
+/// Circuit breaker threshold: after this many consecutive exhaustions,
+/// a model is skipped for the rest of the client's lifetime.
+pub const BREAKER_THRESHOLD: u32 = 3;
+
+/// Apply circuit breaker filtering to a model list.
+///
+/// Retains models whose penalty < threshold. If all models would be dropped
+/// (all tripped), returns the original list unchanged to degrade gracefully
+/// rather than fail with an empty list.
+pub fn apply_breaker(
+    models: Vec<String>,
+    penalty_of: impl Fn(&str) -> u32,
+    threshold: u32,
+) -> Vec<String> {
+    let filtered: Vec<String> = models
+        .iter()
+        .filter(|m| penalty_of(m) < threshold)
+        .cloned()
+        .collect();
+
+    // If all models tripped, return the original list to degrade gracefully
+    if filtered.is_empty() {
+        return models;
+    }
+
+    filtered
 }
 
 /// Exponential retry delay: `base_ms * 2^attempt`, capped so
@@ -362,6 +397,21 @@ async fn execute_with_retry(
     if models.is_empty() {
         models.push(client.get_current_model());
     }
+    // Apply circuit breaker filtering
+    let original_len = models.len();
+    models = apply_breaker(models, |m| client.breaker_penalty(m), BREAKER_THRESHOLD);
+    // Log skipped models
+    if models.len() < original_len {
+        for (model_name, penalty) in client.breaker_state() {
+            if penalty >= BREAKER_THRESHOLD {
+                tracing::warn!(
+                    "circuit breaker: skipping model '{}' after {} consecutive exhaustions",
+                    model_name,
+                    penalty
+                );
+            }
+        }
+    }
     let start_time = std::time::Instant::now();
 
     // Acquire rate limiter permit
@@ -422,6 +472,7 @@ async fn execute_with_retry(
                                 })
                                 .await;
 
+                            client.breaker_record_success(model);
                             return Ok(serde_json::json!({
                                 "content": content,
                                 "model": model
@@ -485,6 +536,7 @@ async fn execute_with_retry(
                                 })
                                 .await;
 
+                            client.breaker_record_success(model);
                             return Ok(serde_json::json!({
                                 "content": content,
                                 "tool_calls": tool_calls,
@@ -540,6 +592,7 @@ async fn execute_with_retry(
                         if !should_retry || is_last_model {
                             return Err(err);
                         }
+                        client.breaker_record_failure(model);
                         tracing::warn!(
                             "LLM retries exhausted on model '{}', failing over to next model",
                             model
@@ -592,6 +645,7 @@ async fn execute_with_retry(
                         if is_last_model {
                             return Err(err);
                         }
+                        client.breaker_record_failure(model);
                         tracing::warn!(
                             "LLM retries exhausted on model '{}', failing over to next model",
                             model
@@ -638,6 +692,7 @@ impl LlmClient {
             models,
             metrics_tracker: tracker,
             rate_limiter,
+            breaker: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         }
     }
 
@@ -664,6 +719,39 @@ impl LlmClient {
         } else {
             vec![self.config.model.clone()]
         }
+    }
+
+    /// Get the circuit breaker penalty for a model (consecutive exhaustion count)
+    pub fn breaker_penalty(&self, model: &str) -> u32 {
+        let guard = self.breaker.lock().unwrap();
+        *guard.get(model).unwrap_or(&0)
+    }
+
+    /// Record a failure for a model; increments the exhaustion counter.
+    /// When the count reaches BREAKER_THRESHOLD, the model is tripped.
+    pub fn breaker_record_failure(&self, model: &str) {
+        let mut guard = self.breaker.lock().unwrap();
+        let count = guard.entry(model.to_string()).or_insert(0);
+        *count = count.saturating_add(1);
+        if *count == BREAKER_THRESHOLD {
+            tracing::warn!(
+                "circuit breaker: model '{}' tripped after {} consecutive exhaustions; demoted for the rest of this client",
+                model,
+                *count
+            );
+        }
+    }
+
+    /// Record a success for a model; resets the exhaustion counter.
+    pub fn breaker_record_success(&self, model: &str) {
+        let mut guard = self.breaker.lock().unwrap();
+        guard.remove(model);
+    }
+
+    /// Get the full breaker state
+    pub fn breaker_state(&self) -> Vec<(String, u32)> {
+        let guard = self.breaker.lock().unwrap();
+        guard.iter().map(|(k, v)| (k.clone(), *v)).collect()
     }
 
     /// Helper to record metrics
@@ -747,10 +835,6 @@ impl LlmClient {
         // Add response_format for structured JSON outputs
         if let Some(format) = response_format {
             payload["response_format"] = serde_json::to_value(format).unwrap_or_default();
-            // Lower temperature for structured outputs if not explicitly set
-            if self.config.temperature == default_runtime_temperature() {
-                payload["temperature"] = serde_json::json!(0.2);
-            }
         }
 
         payload

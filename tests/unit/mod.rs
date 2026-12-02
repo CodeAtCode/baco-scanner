@@ -224,6 +224,7 @@ mod verification_batch_guard_tests;
 mod verification_prompt_guard_tests;
 
 mod strip_between_markers_tests;
+mod suppressions_tests;
 mod upgrade_absence_confirmed_tests;
 mod upgrade_absence_read_error_tests;
 mod verification_tools_test;

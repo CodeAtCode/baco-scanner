@@ -218,6 +218,7 @@ pub async fn run_resume(
 
     let output_dir = PathBuf::from(&config.output.dir);
     std::fs::create_dir_all(&output_dir)?;
+    let config_ref = config.clone();
 
     // Create scanner with existing findings from checkpoint
     let target_path = PathBuf::from(&checkpoint.project_path);
@@ -231,15 +232,6 @@ pub async fn run_resume(
     .with_config_path(config_path);
 
     let findings = scanner.run().await?;
-
-    // Calculate summary
-    let mut severity_counts = std::collections::HashMap::new();
-    for finding in &findings {
-        *severity_counts
-            .entry(finding.severity.to_string())
-            .or_insert(0) += 1;
-    }
-    let new_findings_count = findings.len().saturating_sub(prev_findings_count);
 
     // The scanner persists its own progress during run(), so the checkpoint on
     // disk is ahead of the one loaded before the run. Reload it, or the phase
@@ -258,41 +250,40 @@ pub async fn run_resume(
     if !quiet {
         tracing::info!("✅ Resume completed!");
         tracing::info!("══════════════════════════════════════");
-    }
-
-    if new_findings_count > 0 && !quiet {
-        tracing::info!(
-            "🎉 Found {} new finding{}",
-            new_findings_count,
-            if new_findings_count > 1 { "s" } else { "" }
-        );
-    }
-    tracing::info!("📊 Total findings: {}", findings.len());
-
-    if !severity_counts.is_empty() && !quiet {
-        let mut sorted: Vec<_> = severity_counts.iter().collect();
-        sorted.sort_by(|a, b| b.1.cmp(a.1));
-        let mut parts = Vec::new();
-        for (severity, count) in sorted {
-            parts.push(format!("{}: {}", severity, count));
+        let new_findings_count = findings.len().saturating_sub(prev_findings_count);
+        if new_findings_count > 0 {
+            tracing::info!(
+                "🎉 Found {} new finding{}",
+                new_findings_count,
+                if new_findings_count > 1 { "s" } else { "" }
+            );
         }
-        tracing::warn!("⚠️  Severity breakdown: {}", parts.join(", "));
     }
 
-    if !quiet {
-        tracing::info!("══════════════════════════════════════\n");
-    }
-
-    // Save findings to output directory
-    let findings_path = output_dir.join("findings.json");
-    let json = serde_json::to_string_pretty(&findings)?;
-    std::fs::write(&findings_path, json)?;
-
-    if !quiet {
-        tracing::info!("💾 Findings saved to {}", findings_path.display());
-    }
+    // Same summary path as a fresh scan: suppressions, evidence tiers,
+    // findings.json and findings.md all come from print_scan_summary.
+    finalize_scan_output(&findings, &config_ref, &output_dir, quiet)?;
 
     Ok(())
+}
+
+/// Shared output tail for the CLI scan flows: routes findings through
+/// print_scan_summary with the real config so suppression, evidence gating and
+/// the report writers apply identically to fresh and resumed scans.
+pub fn finalize_scan_output(
+    findings: &[crate::findings::VulnerabilityFinding],
+    config: &crate::config::ScannerConfig,
+    output_dir: &Path,
+    quiet: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    print_scan_summary(
+        findings,
+        output_dir,
+        &config.project.name,
+        config.output.evidence_gate,
+        Some(config),
+        quiet,
+    )
 }
 
 pub fn format_phase(phase: &crate::checkpoint::ScanPhase) -> String {
@@ -312,12 +303,36 @@ pub fn print_scan_summary(
     quiet: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let ui = crate::ui::Ui::new(quiet);
+
+    // Apply suppressions if configured
+    let findings = if let Some(cfg) = config {
+        if let Some(ref suppressions_path) = cfg.scanner.suppressions_file {
+            let path = std::path::Path::new(suppressions_path);
+            let entries = crate::scanner::suppressions::load(path).map_err(|e| {
+                tracing::error!("Failed to load suppressions file: {}", e);
+                e
+            })?;
+            let (filtered, suppressed_count) =
+                crate::scanner::suppressions::apply(findings.to_vec(), &entries);
+            tracing::info!(
+                "{} finding(s) suppressed by {}",
+                suppressed_count,
+                suppressions_path
+            );
+            filtered
+        } else {
+            findings.to_vec()
+        }
+    } else {
+        findings.to_vec()
+    };
+
     ui.line("═══════════════════════════════════════");
     ui.line(format!("Scan complete: {} findings", findings.len()));
 
     // Count by severity
     let mut severity_counts = std::collections::HashMap::new();
-    for finding in findings {
+    for finding in &findings {
         *severity_counts
             .entry(finding.severity.to_string())
             .or_insert(0) += 1;
@@ -333,7 +348,7 @@ pub fn print_scan_summary(
     // Evidence tier summary when gating is active
     if evidence_gate_enabled {
         let mut tier_counts = (0, 0, 0); // (verified, supported, unverified)
-        for finding in findings {
+        for finding in &findings {
             let tier =
                 crate::evidence::classify_finding(&finding.evidence, finding.confidence_score);
             match tier {
@@ -362,7 +377,7 @@ pub fn print_scan_summary(
 
     // findings.md: gated findings when gate is on (use real config, not None)
     let findings_md = if evidence_gate_enabled {
-        crate::report::apply_evidence_gate(findings, config)
+        crate::report::apply_evidence_gate(&findings, config)
     } else {
         findings.to_vec()
     };
