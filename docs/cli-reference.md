@@ -30,7 +30,7 @@ baco doctor --json       # JSON output for CI/CD
 
 ### `scan` — Run the vulnerability scan
 
-Executes the full 15-phase pipeline on a target project.
+Executes the full 16-phase pipeline on a target project.
 
 ```bash
 baco scan --config /path/to/baco.toml

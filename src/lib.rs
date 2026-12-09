@@ -13,6 +13,7 @@ pub mod crossfile;
 pub mod cve_bootstrap;
 pub mod cve_client;
 pub mod doctor; // Pre-flight health checks
+pub mod enrichment_cache; // Shared enrichment cache for context-builder results
 pub mod error;
 pub mod eval;
 pub mod evidence;
@@ -27,6 +28,7 @@ pub mod indexer;
 pub mod init;
 pub mod llm;
 pub mod llm_analysis;
+pub mod threat_model; // Hyenas-inspired threat model builder
 
 pub mod llm_verification;
 pub mod org_context;

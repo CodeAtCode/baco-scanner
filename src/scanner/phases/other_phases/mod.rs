@@ -4,6 +4,7 @@ pub mod indexing;
 mod patching;
 mod semgrep;
 pub mod synthesis;
+// mod threat_model;  // TODO: missing
 mod threat_modeling;
 mod ticket_git_cross;
 

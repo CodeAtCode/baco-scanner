@@ -13,7 +13,7 @@ Terms used across BACO documentation.
 | **Hunt prompts** | Domain-specific prompt modules sent to LLMs to guide vulnerability discovery during verification phases. |
 | **MoE** | Mixture of Experts — the router architecture that directs findings to specialized LLM models based on vulnerability type. |
 | **Org-context profile** | Organizational policy configuration injected into prompts to tailor scanning behavior and reporting to specific compliance needs. |
-| **Phase** | A discrete step in BACO's 15-phase pipeline, each responsible for a specific analysis or verification task. |
+| **Phase** | A discrete step in BACO's 16-phase pipeline, each responsible for a specific analysis or verification task. |
 | **PhaseGraph** | Data-driven pipeline orchestration structure that manages phase execution order and dependencies. |
 | **PoC** | Proof of Concept — a minimal exploit demonstrating that a reported vulnerability is actionable and exploitable. |
 | **Prior runs** | Cross-run findings history used to track previously detected vulnerabilities and support skip directives for unchanged code. |

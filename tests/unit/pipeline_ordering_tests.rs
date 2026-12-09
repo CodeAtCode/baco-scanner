@@ -6,8 +6,8 @@ use crate::pipeline_test_helpers::{actual_pipeline_phases, sequential_pipeline_p
 #[test]
 fn test_pipeline_has_expected_phase_count() {
     let phases = actual_pipeline_phases();
-    // 3 parallel + 12 sequential = 15 total
-    assert_eq!(phases.len(), 15, "Pipeline should have 15 phases");
+    // 3 parallel + 13 sequential = 16 total
+    assert_eq!(phases.len(), 16, "Pipeline should have 16 phases");
 }
 
 #[test]
@@ -73,8 +73,8 @@ fn test_pipeline_root_cause_dedup_before_reporting() {
 fn test_phase_graph_metadata_phase_count() {
     let graph = PhaseGraph::new();
     let phases = graph.phases();
-    // PhaseGraph has 15 phases (matches the runtime pipeline)
-    assert_eq!(phases.len(), 15, "PhaseGraph should have 15 phases");
+    // PhaseGraph has 16 phases (matches the runtime pipeline)
+    assert_eq!(phases.len(), 16, "PhaseGraph should have 16 phases");
 }
 
 #[test]
@@ -125,6 +125,7 @@ fn test_resume_from_covers_all_sequential_phases() {
     let sequential_phases = sequential_pipeline_phases();
 
     let expected_next = vec![
+        ScanPhase::ThreatModel,
         ScanPhase::LlmDiscovery,
         ScanPhase::LlmVerification,
         ScanPhase::Validate,
@@ -157,7 +158,7 @@ fn test_resume_from_covers_all_sequential_phases() {
 
 #[test]
 fn test_core_phases_count() {
-    // Core profile now equals all 15 phases (no experimental tier)
+    // Core profile now equals all 16 phases (no experimental tier)
     let core_phases = actual_pipeline_phases();
-    assert_eq!(core_phases.len(), 15);
+    assert_eq!(core_phases.len(), 16);
 }

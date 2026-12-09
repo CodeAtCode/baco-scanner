@@ -197,6 +197,9 @@ fn test_preset_list_count_matches_bundled_presets() {
         "litellm",
         "oss-python",
         "oss-monorepo",
+        "go",
+        "javascript",
+        "deep-hunt",
     ];
 
     // Verify each bundled preset appears in the output

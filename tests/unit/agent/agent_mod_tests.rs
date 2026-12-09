@@ -49,6 +49,8 @@ fn test_into_finding_with_evidence_path() {
         test_log: None,
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -102,6 +104,8 @@ fn test_into_finding_with_compile_path_only() {
         test_log: None,
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -155,6 +159,8 @@ fn test_into_finding_with_turns_and_tools() {
         test_log: None,
         agent_turns: 5,
         tools_used: vec!["file_read".to_string(), "pattern_search".to_string()],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -208,6 +214,8 @@ fn test_into_finding_with_test_log() {
         test_log: Some("Test execution log".to_string()),
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -261,6 +269,8 @@ fn test_into_finding_preserves_existing_verification_notes() {
         test_log: Some("New test log".to_string()),
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();

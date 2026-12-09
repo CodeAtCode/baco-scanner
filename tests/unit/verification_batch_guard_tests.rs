@@ -69,6 +69,7 @@ async fn run(
         &primitives,
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     let seen = calls.load(std::sync::atomic::Ordering::Relaxed);

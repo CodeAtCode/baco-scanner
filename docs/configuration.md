@@ -170,7 +170,7 @@ A finding with `line_number = None` never matches a line-constrained entry.
 | `enable_cve_bootstrap` | `true` | External network requests to NVD/CISA |
 | `enable_hunt_prompts` | `true` | None |
 
-See [`docs/architecture.md`](architecture.md) for the full 15-phase pipeline description.
+See [`docs/architecture.md`](architecture.md) for the full 16-phase pipeline description.
 
 ### Semgrep Configuration
 
@@ -853,6 +853,9 @@ A key set in your `config.toml` wins over the same key in the preset, so a prese
 | `litellm`          | LiteLLM proxy codebase                          | python                |
 | `oss-python`       | Generic OSS Python project                      | python                |
 | `oss-monorepo`     | Polyglot OSS monorepo                           | python, rust          |
+| `go`               | Go project audit                                | go                    |
+| `javascript`       | JavaScript/TypeScript project audit             | javascript, typescript|
+| `deep-hunt`        | Deep hunt PoC-backed verification profile       | generic               |
 
 ```bash
 # List available presets (built-in + ~/.config/baco/presets/*.toml)

@@ -172,6 +172,7 @@ async fn test_verification_uses_tool_loop_when_max_turns_gt_zero() {
         &primitives,
         &temp_dir,
         2,
+        None,
     )
     .await;
 
@@ -212,6 +213,7 @@ async fn test_verification_skips_tool_loop_when_max_turns_is_zero() {
         &primitives,
         &temp_dir,
         0,
+        None,
     )
     .await;
 
@@ -245,6 +247,7 @@ async fn test_verification_tool_result_appended_to_messages() {
         &primitives,
         &temp_dir,
         2,
+        None,
     )
     .await;
 

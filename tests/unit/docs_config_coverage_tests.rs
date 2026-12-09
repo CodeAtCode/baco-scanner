@@ -222,7 +222,8 @@ fn removed_phases_are_not_advertised_in_the_docs() {
     let removed_phases = [
         "rule synthesis",
         "exploit synthesis",
-        "threat modeling",
+        // "threat modeling" was removed here; the ThreatModel phase ships again
+        // (src/scanner/phases/other_phases/threat_model.rs), so it is no longer banned.
         "auto-patching",
         "poc compilation",
     ];

@@ -338,14 +338,15 @@ fn test_finding_with_all_phases() {
 
 #[test]
 fn test_sequential_phases_count() {
-    assert_eq!(PhaseSpec::sequential().len(), 12);
+    assert_eq!(PhaseSpec::sequential().len(), 13);
 }
 
 #[test]
 fn test_sequential_phases_order() {
     let seq = PhaseSpec::sequential();
     assert_eq!(seq[0], ScanPhase::CweRouting);
-    assert_eq!(seq[11], ScanPhase::Reporting);
+    assert_eq!(seq[1], ScanPhase::ThreatModel);
+    assert_eq!(seq[12], ScanPhase::Reporting);
 }
 
 #[test]

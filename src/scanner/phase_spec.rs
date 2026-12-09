@@ -1,7 +1,7 @@
-//! Single source of truth for the BACO 15-phase pipeline definition.
+//! Single source of truth for the BACO 16-phase pipeline definition.
 //!
 //! This module defines the canonical pipeline structure: 3 parallel phases
-//! followed by 12 sequential phases. All phase-related queries (order,
+//! followed by 13 sequential phases. All phase-related queries (order,
 //! grouping, resume transitions, progress messages) derive from this table —
 //! no redundant definitions elsewhere.
 
@@ -26,25 +26,25 @@ pub struct PhaseSlot {
     pub executor_key: &'static str,
 }
 
-/// The canonical 15-phase pipeline table.
+/// The canonical 16-phase pipeline table.
 ///
 /// Order: 3 parallel phases (Indexing, Semgrep, LlmStaticAnalysis) followed
-/// by 12 sequential phases (CweRouting through Reporting).
+/// by 13 sequential phases (CweRouting through Reporting).
 pub struct PhaseSpec;
 
 impl PhaseSpec {
-    /// Returns the full 15-phase slot table.
-    pub const fn slots() -> &'static [PhaseSlot; 15] {
+    /// Returns the full 16-phase slot table.
+    pub const fn slots() -> &'static [PhaseSlot; 16] {
         &SLOTS
     }
 
-    /// Return all phases in execution order (15 total).
-    pub fn all() -> &'static [ScanPhase; 15] {
+    /// Return all phases in execution order (16 total).
+    pub fn all() -> &'static [ScanPhase; 16] {
         &ALL_PHASES
     }
 
-    /// Return only the sequential phases (12 total).
-    pub fn sequential() -> &'static [ScanPhase; 12] {
+    /// Return only the sequential phases (13 total).
+    pub fn sequential() -> &'static [ScanPhase; 13] {
         &SEQUENTIAL_PHASES
     }
 
@@ -53,9 +53,9 @@ impl PhaseSpec {
         &PARALLEL_PHASES
     }
 
-    /// Total phase count (15).
+    /// Total phase count (16).
     pub const fn total() -> usize {
-        15
+        16
     }
 
     /// Compute the next phase to resume from, given a completed phase.
@@ -68,7 +68,8 @@ impl PhaseSpec {
             ScanPhase::Semgrep => ScanPhase::LlmStaticAnalysis,
             ScanPhase::LlmStaticAnalysis => ScanPhase::CweRouting,
             // Sequential phases
-            ScanPhase::CweRouting => ScanPhase::LlmDiscovery,
+            ScanPhase::CweRouting => ScanPhase::ThreatModel,
+            ScanPhase::ThreatModel => ScanPhase::LlmDiscovery,
             ScanPhase::LlmDiscovery => ScanPhase::LlmVerification,
             ScanPhase::LlmVerification => ScanPhase::Validate,
             ScanPhase::Validate => ScanPhase::TicketCrossRef,
@@ -88,6 +89,7 @@ impl PhaseSpec {
     pub fn progress_message(phase: &ScanPhase) -> &'static str {
         match phase {
             ScanPhase::CweRouting => "CWE routing (routing findings to specialized models)...",
+            ScanPhase::ThreatModel => "Threat model (building attack surface model)...",
             ScanPhase::LlmDiscovery => "LLM discovery (enriching findings with context)...",
             ScanPhase::LlmVerification => "LLM verification (validating findings)...",
             ScanPhase::Validate => "Validate (LLM-as-judge rationale validation)...",
@@ -109,10 +111,10 @@ impl PhaseSpec {
 }
 
 // ============================================================================
-// Static data: the canonical 15-phase table
+// Static data: the canonical 16-phase table
 // ============================================================================
 
-const SLOTS: [PhaseSlot; 15] = [
+const SLOTS: [PhaseSlot; 16] = [
     // Parallel phases (3)
     PhaseSlot {
         phase: ScanPhase::Indexing,
@@ -129,11 +131,16 @@ const SLOTS: [PhaseSlot; 15] = [
         kind: PhaseKind::Parallel,
         executor_key: "llm_static",
     },
-    // Sequential phases (12)
+    // Sequential phases (13)
     PhaseSlot {
         phase: ScanPhase::CweRouting,
         kind: PhaseKind::Sequential,
         executor_key: "cwe_routing",
+    },
+    PhaseSlot {
+        phase: ScanPhase::ThreatModel,
+        kind: PhaseKind::Sequential,
+        executor_key: "threat_model",
     },
     PhaseSlot {
         phase: ScanPhase::LlmDiscovery,
@@ -194,11 +201,12 @@ const SLOTS: [PhaseSlot; 15] = [
 
 // Derived static arrays for efficient queries
 
-const ALL_PHASES: [ScanPhase; 15] = [
+const ALL_PHASES: [ScanPhase; 16] = [
     ScanPhase::Indexing,
     ScanPhase::Semgrep,
     ScanPhase::LlmStaticAnalysis,
     ScanPhase::CweRouting,
+    ScanPhase::ThreatModel,
     ScanPhase::LlmDiscovery,
     ScanPhase::LlmVerification,
     ScanPhase::Validate,
@@ -218,8 +226,9 @@ const PARALLEL_PHASES: [ScanPhase; 3] = [
     ScanPhase::LlmStaticAnalysis,
 ];
 
-const SEQUENTIAL_PHASES: [ScanPhase; 12] = [
+const SEQUENTIAL_PHASES: [ScanPhase; 13] = [
     ScanPhase::CweRouting,
+    ScanPhase::ThreatModel,
     ScanPhase::LlmDiscovery,
     ScanPhase::LlmVerification,
     ScanPhase::Validate,

@@ -998,13 +998,14 @@ fn test_scan_phase_display_all_variants() {
 }
 
 #[test]
-fn test_checkpoint_resume_from_all_15_phases() {
-    // Test every phase in the 15-phase pipeline
+fn test_checkpoint_resume_from_all_16_phases() {
+    // Test every phase in the 16-phase pipeline
     let all_phases = vec![
         (ScanPhase::Indexing, ScanPhase::Semgrep),
         (ScanPhase::Semgrep, ScanPhase::LlmStaticAnalysis),
         (ScanPhase::LlmStaticAnalysis, ScanPhase::CweRouting),
-        (ScanPhase::CweRouting, ScanPhase::LlmDiscovery),
+        (ScanPhase::CweRouting, ScanPhase::ThreatModel),
+        (ScanPhase::ThreatModel, ScanPhase::LlmDiscovery),
         (ScanPhase::LlmDiscovery, ScanPhase::LlmVerification),
         (ScanPhase::LlmVerification, ScanPhase::Validate),
         (ScanPhase::Validate, ScanPhase::TicketCrossRef),

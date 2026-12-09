@@ -119,7 +119,7 @@ async fn test_execute_tool_calls_single_tool() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, messages) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -160,7 +160,7 @@ async fn test_execute_tool_calls_file_write_path_capture() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, _) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -200,7 +200,7 @@ async fn test_execute_tool_calls_test_compile_path_capture() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, _) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -238,7 +238,7 @@ async fn test_execute_tool_calls_unknown_tool() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -277,7 +277,7 @@ async fn test_execute_tool_calls_tool_error() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, _, _, messages) = execute_tool_calls(
+    let (_, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -325,7 +325,7 @@ async fn test_execute_tool_calls_multiple_tools() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, _, _) = execute_tool_calls(
+    let (tools_used, test_path, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -374,7 +374,7 @@ async fn test_execute_tool_calls_duplicate_tool_calls() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, _) = execute_tool_calls(
+    let (tools_used, _, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -408,7 +408,7 @@ async fn test_execute_tool_calls_empty_tool_calls() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, messages) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,

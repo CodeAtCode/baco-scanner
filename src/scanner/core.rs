@@ -33,6 +33,9 @@ pub struct ScannerState {
     /// The hash store this run's indexing phase built; saved only when the
     /// scan fully completes.
     pub last_hash_store: Option<crate::incremental_scan::FileHashStore>,
+    /// Threat model output from the threat-model stage, injected into
+    /// discovery prompts when enabled.
+    pub threat_model: Option<crate::analysis_context::ThreatModel>,
 }
 
 pub struct Scanner {
@@ -144,6 +147,7 @@ impl Scanner {
             previous_findings: Vec::new(),
             incremental_unchanged: 0,
             last_hash_store: None,
+            threat_model: None,
         });
 
         let output_dir = PathBuf::from(&config.output.dir);

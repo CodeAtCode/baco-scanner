@@ -3,6 +3,7 @@ use crate::agent::executor::execute_tool_calls;
 use crate::agent::sandbox::ToolSandbox;
 use crate::agent::tool_schema::ToolRegistry;
 use crate::checkpoint::ScanPhase;
+use crate::config;
 use crate::error::ScanResult;
 use crate::findings::VerificationStatus;
 use crate::findings::VulnerabilityFinding;
@@ -522,6 +523,7 @@ pub fn require_verification_prompt(text: Option<&str>) -> String {
 
 /// Build stable prefix for verification prompt (byte-stable across findings in same phase+domain)
 /// Returns the prefix that should be cached by LLM providers.
+/// Hunt domain guidance is injected per CWE-routed domain present in the batch.
 pub fn build_stable_verification_prefix(
     findings: &[VulnerabilityFinding],
     hunt_prompts: &HashMap<String, String>,
@@ -551,7 +553,6 @@ pub fn build_stable_verification_prefix(
             }
         }
     }
-
     // Add required security primitives section per language
     // Build set of languages present in findings based on file extensions
     let mut finding_languages: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -653,7 +654,61 @@ pub fn build_volatile_verification_tail(
           - \"concrete_impact_proof\": {\"attack_vector\": \"exact attack scenario with input and location\", \"consequence\": \"specific security impact\", \"is_theoretical\": true|false}\n\
           Example: [{\"index\": 0, \"verification_status\": \"confirmed\", \"seven_question_gate\": {...}, \"concrete_impact_proof\": {...}}, ...]\n"
      );
+
     tail
+}
+
+/// Map a finding's file extension to a control-path language. Extensions outside the
+/// supported set return None so the section is omitted — an explicit skip, never a
+/// wrong-language parse.
+/// shortcut: control_path::Language covers C, Rust, Python, JavaScript only; extend that enum (and this match) when C++/PHP/Go parsing lands.
+fn control_path_language(file_path: &str) -> Option<crate::context::control_path::Language> {
+    let ext = file_path.rsplit('.').next()?.to_lowercase();
+    match ext.as_str() {
+        "c" | "h" => Some(crate::context::control_path::Language::C),
+        "rs" => Some(crate::context::control_path::Language::Rust),
+        "py" => Some(crate::context::control_path::Language::Python),
+        "js" | "jsx" | "mjs" | "cjs" => Some(crate::context::control_path::Language::JavaScript),
+        _ => None,
+    }
+}
+
+/// Build the optional control-path context section for verification prompts, from the
+/// KB-free control-path extractor. Returns "" unless vultriage is enabled — when empty,
+/// the composed prompt is byte-identical to the pre-vultriage prompt.
+pub fn build_control_path_section(
+    findings: &[VulnerabilityFinding],
+    config: Option<&config::ScannerConfig>,
+) -> String {
+    let Some(cfg) = config else {
+        return String::new();
+    };
+    if !cfg.vultriage.enabled {
+        return String::new();
+    }
+
+    let mut section = String::new();
+    for finding in findings {
+        let Some(lang) = control_path_language(&finding.file_path) else {
+            continue;
+        };
+        let source = std::fs::read_to_string(&finding.file_path)
+            .unwrap_or_else(|_| finding.code_snippet.as_deref().unwrap_or("").to_string());
+        if source.is_empty() {
+            continue;
+        }
+        if let Ok(control) = crate::context::control_path::extract(&source, lang) {
+            section.push_str(&format!(
+                "\n=== CONTROL PATH ({}:{}) ===\nAST structure:\n{}\nControl flow:\n{}\nData flow:\n{}\n=== END CONTROL PATH ===\n",
+                finding.file_path,
+                finding.line_number.unwrap_or(0),
+                control.ast_text,
+                control.cfg_text,
+                control.dfg_text
+            ));
+        }
+    }
+    section
 }
 
 /// Parse batch verification verdict from LLM output.
@@ -793,6 +848,7 @@ pub async fn verify_findings_batched<C: LlmChatClient>(
     required_primitives: &HashMap<String, Vec<String>>,
     project_root: &std::path::Path,
     max_turns: u32,
+    config: Option<&config::ScannerConfig>,
 ) -> (Vec<BatchVerificationResult>, u64) {
     if batch_size <= 1 || findings.is_empty() {
         // Signal fallback needed by returning empty vec
@@ -824,9 +880,10 @@ pub async fn verify_findings_batched<C: LlmChatClient>(
         let batch = &findings[batch_start..batch_end];
 
         let prompt_text = format!(
-            "{}{}",
+            "{}{}{}",
             build_stable_verification_prefix(batch, hunt_prompts, required_primitives),
-            build_volatile_verification_tail(batch, hunt_prompts)
+            build_volatile_verification_tail(batch, hunt_prompts),
+            build_control_path_section(batch, config)
         );
 
         // If max_turns == 0, skip tool loop entirely (backward-compatible behavior)
@@ -883,7 +940,7 @@ pub async fn verify_findings_batched<C: LlmChatClient>(
                             break;
                         }
                         // Execute tool calls, append results to messages
-                        let (_, _, _, updated_messages) = execute_tool_calls(
+                        let (_, _, _, updated_messages, _) = execute_tool_calls(
                             &tool_registry,
                             &sandbox,
                             &response,
@@ -1094,6 +1151,7 @@ pub async fn run_llm_verification(
                 &config.knowledge.required_security_primitives,
                 target_path,
                 config.agent.max_turns,
+                Some(config),
             )
             .await;
 

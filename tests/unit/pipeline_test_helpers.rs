@@ -3,28 +3,13 @@
 //! Used by: phase_dispatch_tests.rs, pipeline_ordering_tests.rs
 
 use baco::checkpoint::ScanPhase;
+use baco::scanner::phase_spec::PhaseSpec;
 
 /// All ScanPhase variants that should have match arms in run_phase.
 /// Terminal/orphaned phases are handled by the _ catch-all, which is correct.
-/// Order matches the orchestrator for test validation.
+/// Derived from the single-source pipeline table (src/scanner/phase_spec.rs).
 pub fn active_phases() -> Vec<ScanPhase> {
-    vec![
-        ScanPhase::Indexing,
-        ScanPhase::Semgrep,
-        ScanPhase::LlmStaticAnalysis,
-        ScanPhase::CweRouting,
-        ScanPhase::LlmDiscovery,
-        ScanPhase::LlmVerification,
-        ScanPhase::Validate,
-        ScanPhase::TicketCrossRef,
-        ScanPhase::GitAnalysis,
-        ScanPhase::CrossFileAnalysis,
-        ScanPhase::ConfidenceScoring,
-        ScanPhase::AiAggregation,
-        ScanPhase::RootCauseDedup,
-        ScanPhase::CveBootstrap,
-        ScanPhase::Reporting,
-    ]
+    actual_pipeline_phases()
 }
 
 /// Orphaned phases that should fall through to the _ catch-all.
@@ -40,24 +25,11 @@ pub fn terminal_phases() -> Vec<ScanPhase> {
 
 /// All phases that appear in the sequential_phases array in orchestrator.rs
 pub fn sequential_pipeline_phases() -> Vec<ScanPhase> {
-    vec![
-        ScanPhase::CweRouting,
-        ScanPhase::LlmDiscovery,
-        ScanPhase::LlmVerification,
-        ScanPhase::Validate,
-        ScanPhase::TicketCrossRef,
-        ScanPhase::GitAnalysis,
-        ScanPhase::CrossFileAnalysis,
-        ScanPhase::ConfidenceScoring,
-        ScanPhase::AiAggregation,
-        ScanPhase::RootCauseDedup,
-        ScanPhase::CveBootstrap,
-        ScanPhase::Reporting,
-    ]
+    PhaseSpec::sequential().to_vec()
 }
 
 /// The actual phases executed by the hard-coded orchestrator (parallel + sequential).
 /// Built from active_phases minus orphaned/terminal phases.
 pub fn actual_pipeline_phases() -> Vec<ScanPhase> {
-    active_phases()
+    PhaseSpec::all().to_vec()
 }

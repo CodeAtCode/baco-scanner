@@ -57,7 +57,7 @@ pub use centralized_fixtures::mock_llm;
 use baco::analysis_context::AnalysisContext;
 use baco::config::{
     AgentConfig, LlmConfig, LlmPhaseConfig, OutputConfig, PerformanceSettings, ProjectConfig,
-    ScannerConfig, ScannerSettings, SemgrepSettings, TicketConfig,
+    ScannerConfig, ScannerSettings, SemgrepSettings, ThreatModelConfig, TicketConfig,
 };
 use baco::findings::{Severity, VerificationStatus, VulnerabilityFinding};
 pub use baco::phase::helpers::{create_finding_with_params, create_test_finding_simple};
@@ -235,6 +235,7 @@ pub fn create_test_config() -> ScannerConfig {
             exclude_paths: vec![],
             incremental_scan: false,
             suppressions_file: None,
+            threat_model: ThreatModelConfig { enabled: false },
             semgrep: SemgrepSettings {
                 ..Default::default()
             },

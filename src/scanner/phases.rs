@@ -45,6 +45,7 @@ pub async fn run_phase(
         Indexing => dispatch_phase!(scanner, other_phases::run_indexing, cfg),
         Semgrep => dispatch_phase!(scanner, other_phases::run_semgrep, cfg),
         LlmStaticAnalysis => dispatch_phase!(scanner, llm_phases::run_llm_static_analysis, cfg),
+        ThreatModel => dispatch_phase!(scanner, crate::threat_model::run_threat_model, cfg),
         LlmDiscovery => dispatch_phase!(scanner, llm_phases::run_llm_discovery, cfg),
         LlmVerification => llm_phases::run_llm_verification(scanner, cfg).await,
         Validate => dispatch_phase!(scanner, other_phases::run_validate, cfg),

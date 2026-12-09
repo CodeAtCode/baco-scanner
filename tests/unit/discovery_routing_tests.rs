@@ -10,6 +10,7 @@ use baco::findings::{Severity, VulnerabilityFinding};
 use baco::router::CweRouter;
 use baco::scanner::phases::llm_phases::discovery::{
     build_stable_discovery_prefix, build_volatile_discovery_tail, partition_for_discovery,
+    select_hunt_context_for_finding,
 };
 use std::collections::HashMap;
 
@@ -172,39 +173,90 @@ fn test_discovery_prompt_includes_file_path_and_snippet() {
 
 /// Test stable discovery prefix with hunt prompts
 #[test]
-fn test_stable_discovery_prefix_with_hunt_prompts() {
+fn test_stable_discovery_prefix_is_base_only() {
+    let findings = vec![create_plain_finding("test-1", "src/a.rs")];
+
+    let prefix = build_stable_discovery_prefix(&findings);
+
+    assert!(prefix.contains("You are a security vulnerability analyzer"));
+    assert!(
+        !prefix.contains("HUNT MODULE"),
+        "hunt guidance is per-finding now, not in the prefix"
+    );
+
+    // Byte-stable regardless of which findings are passed
+    let other = vec![
+        create_plain_finding("test-2", "src/b.rs"),
+        create_plain_finding("test-3", "src/c.rs"),
+    ];
+    assert_eq!(prefix, build_stable_discovery_prefix(&other));
+}
+
+/// A CWE-routed finding gets exactly its domain's module text, no others
+#[test]
+fn test_hunt_context_routes_by_cwe() {
     let mut hunt_prompts = HashMap::new();
     hunt_prompts.insert(
         "injection".to_string(),
-        "Look for SQL injection patterns".to_string(),
+        "INJECTION GUIDANCE TEXT".to_string(),
+    );
+    hunt_prompts.insert("xss".to_string(), "XSS GUIDANCE TEXT".to_string());
+
+    let mut finding = create_plain_finding("test-1", "src/a.php");
+    finding.cwe_id = Some("CWE-89".to_string());
+
+    let ctx = select_hunt_context_for_finding(&finding, &hunt_prompts, &["php".to_string()])
+        .expect("CWE-routed finding must get hunt context");
+    assert!(
+        ctx.contains("=== HUNT MODULE: injection ==="),
+        "routed domain missing: {ctx}"
+    );
+    assert!(ctx.contains("INJECTION GUIDANCE TEXT"));
+    assert!(
+        !ctx.contains("xss"),
+        "unrouted domain leaked into context: {ctx}"
+    );
+}
+
+/// Without a routable CWE, the language-selected domains are used
+#[test]
+fn test_hunt_context_falls_back_to_languages_without_cwe() {
+    let mut hunt_prompts = HashMap::new();
+    hunt_prompts.insert(
+        "injection".to_string(),
+        "INJECTION GUIDANCE TEXT".to_string(),
     );
     hunt_prompts.insert(
-        "xss".to_string(),
-        "Look for XSS vulnerabilities".to_string(),
+        "memory_safety".to_string(),
+        "MEMORY GUIDANCE TEXT".to_string(),
     );
+    hunt_prompts.insert("xss".to_string(), "XSS GUIDANCE TEXT".to_string());
 
-    let findings = vec![create_plain_finding("test-1", "src/a.rs")];
+    let finding = create_plain_finding("test-1", "src/a.c");
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let ctx = select_hunt_context_for_finding(&finding, &hunt_prompts, &["c".to_string()])
+        .expect("language fallback must produce context");
+    assert!(ctx.contains("INJECTION GUIDANCE TEXT"));
+    assert!(ctx.contains("MEMORY GUIDANCE TEXT"));
+    assert!(!ctx.contains("xss"), "non-C language domain leaked: {ctx}");
+}
+
+#[test]
+fn test_hunt_context_none_without_prompts() {
+    let mut finding = create_plain_finding("test-1", "src/a.c");
+    finding.cwe_id = Some("CWE-89".to_string());
 
     assert!(
-        prefix.contains("HUNT MODULE"),
-        "Prefix should contain hunt module markers"
+        select_hunt_context_for_finding(&finding, &HashMap::new(), &["c".to_string()]).is_none()
     );
-    assert!(
-        prefix.contains("injection"),
-        "Prefix should include injection domain"
-    );
-    assert!(prefix.contains("xss"), "Prefix should include xss domain");
 }
 
 /// Test stable discovery prefix with empty hunt prompts
 #[test]
 fn test_stable_discovery_prefix_empty_hunt_prompts() {
     let findings = vec![create_plain_finding("test-1", "src/a.rs")];
-    let hunt_prompts: HashMap<String, String> = HashMap::new();
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix = build_stable_discovery_prefix(&findings);
 
     assert!(prefix.contains("You are a security vulnerability analyzer"));
     assert!(!prefix.contains("HUNT MODULE"));

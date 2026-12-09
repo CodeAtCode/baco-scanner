@@ -207,6 +207,9 @@ fn test_presets_use_rulesets_key() {
         "litellm",
         "oss-python",
         "oss-monorepo",
+        "go",
+        "javascript",
+        "deep-hunt",
     ];
 
     for name in &preset_names {
@@ -298,6 +301,9 @@ fn test_presets_contain_only_known_keys() {
         "litellm",
         "oss-python",
         "oss-monorepo",
+        "go",
+        "javascript",
+        "deep-hunt",
     ];
 
     // Known leaf key paths (wildcard patterns for tables with arbitrary children)
@@ -314,12 +320,19 @@ fn test_presets_contain_only_known_keys() {
         "llm.phases.discovery.*".to_string(),
         "llm.phases.verification.*".to_string(),
         "llm.phases.aggregation.*".to_string(),
+        "llm.phases.static_analysis.*".to_string(),
         // Triage section
         "triage.*".to_string(),
         // Priority section
         "priority.*".to_string(),
         // Budget section
         "budget.*".to_string(),
+        // Output section (new)
+        "output.*".to_string(),
+        // Vultriage section (new)
+        "vultriage.*".to_string(),
+        // Pacvd section (new)
+        "pacvd.*".to_string(),
         // Knowledge section (includes fp_patterns, required_security_primitives, hook_registry)
         "knowledge.*".to_string(),
         "knowledge.fp_patterns.*".to_string(),
@@ -787,4 +800,130 @@ fn test_presets_enable_hunt_prompts_true() {
             name
         );
     }
+}
+
+// ============================================================================
+// RED Tests - New functionality that MUST fail against current code
+// ============================================================================
+
+#[test]
+fn test_preset_output_vultriage_pacvd_agent_llm_static_analysis_fields() {
+    // Test that PresetOverlay can parse and merge [output], [vultriage], [pacvd],
+    // [agent].run_compiled_code, and [llm.phases.static_analysis] fields.
+    //
+    // This test MUST FAIL against the original code (before fix) because:
+    // 1. PresetOverlay did not have output, vultriage, pacvd fields
+    // 2. agent merge arm did not merge run_compiled_code
+    // 3. llm merge arm did not merge static_analysis phase
+    //
+    // After the fix, this test should PASS.
+
+    let preset_toml = r#"
+[output]
+evidence_gate = true
+
+[vultriage]
+enabled = true
+
+[pacvd]
+enabled = true
+
+[agent]
+run_compiled_code = true
+
+[llm.phases.static_analysis]
+models = ["m"]
+"#;
+
+    // This should now parse successfully
+    let result = toml::from_str::<preset::PresetOverlay>(preset_toml);
+    assert!(
+        result.is_ok(),
+        "PresetOverlay should parse output/vultriage/pacvd/agent.run_compiled_code/static_analysis fields"
+    );
+
+    let overlay = result.unwrap();
+    let mut config = ScannerConfig::default();
+    overlay.merge_into(&mut config);
+
+    // Verify merged values
+    assert!(
+        config.output.evidence_gate,
+        "output.evidence_gate should be true"
+    );
+    assert!(config.vultriage.enabled, "vultriage.enabled should be true");
+    assert!(config.pacvd.enabled, "pacvd.enabled should be true");
+    assert!(
+        config.agent.run_compiled_code,
+        "agent.run_compiled_code should be true"
+    );
+    let static_analysis_models = config.llm.phases.static_analysis.get_models();
+    assert_eq!(
+        static_analysis_models,
+        vec!["m".to_string()],
+        "static_analysis.models should be ['m']"
+    );
+}
+
+#[test]
+fn test_go_javascript_preset_loadable() {
+    // Test that go and javascript presets (which exist as files but are not registered)
+    // can be loaded by name.
+    //
+    // This test MUST FAIL against code where go/javascript are not in BUILTIN_PRESETS
+    // and get_bundled_preset does not have match arms for them.
+    //
+    // After the fix, this test should PASS.
+
+    let go_result = preset::load_preset("go");
+    assert!(
+        go_result.is_ok(),
+        "go preset should be loadable (registered in BUILTIN_PRESETS)"
+    );
+
+    let js_result = preset::load_preset("javascript");
+    assert!(
+        js_result.is_ok(),
+        "javascript preset should be loadable (registered in BUILTIN_PRESETS)"
+    );
+}
+
+#[test]
+fn test_deep_hunt_preset_loadable_and_complete() {
+    // Test that deep-hunt preset can be loaded and merged correctly.
+    //
+    // This test MUST FAIL against code where deep-hunt preset does not exist
+    // and is not registered.
+    //
+    // After the fix, this test should PASS.
+
+    let result = preset::load_preset("deep-hunt");
+    assert!(
+        result.is_ok(),
+        "deep-hunt preset should be loadable (created and registered)"
+    );
+
+    let overlay = result.unwrap();
+    let mut config = ScannerConfig::default();
+    overlay.merge_into(&mut config);
+
+    // Verify merged config has expected values:
+    // agent.enabled==true, agent.run_compiled_code==true, agent.max_turns==20,
+    // output.evidence_gate==true, llm.temperature==0.0, budget.max_llm_calls==500,
+    // vultriage.enabled==true, pacvd.enabled==true
+    assert!(config.agent.enabled, "agent.enabled should be true");
+    let run_compiled_value = config.agent.run_compiled_code;
+    assert!(run_compiled_value, "agent.run_compiled_code should be true");
+    assert_eq!(config.agent.max_turns, 20, "agent.max_turns should be 20");
+    assert!(
+        config.output.evidence_gate,
+        "output.evidence_gate should be true"
+    );
+    assert_eq!(config.llm.temperature, 0.0, "llm.temperature should be 0.0");
+    assert_eq!(
+        config.budget.max_llm_calls, 500,
+        "budget.max_llm_calls should be 500"
+    );
+    assert!(config.vultriage.enabled, "vultriage.enabled should be true");
+    assert!(config.pacvd.enabled, "pacvd.enabled should be true");
 }

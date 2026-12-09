@@ -735,6 +735,8 @@ fn test_agent_finding_into_finding_with_test_source_path() {
         test_log: None,
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -753,6 +755,8 @@ fn test_agent_finding_into_finding_with_compile_path_only() {
         test_log: None,
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -771,6 +775,8 @@ fn test_agent_finding_into_finding_prefers_test_source_over_compile() {
         test_log: None,
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -790,6 +796,8 @@ fn test_agent_finding_into_finding_with_turns_and_tools_no_path() {
         test_log: None,
         agent_turns: 5,
         tools_used: vec!["file_read".to_string(), "pattern_search".to_string()],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = finding.into_finding();
@@ -811,6 +819,8 @@ fn test_agent_finding_into_finding_with_test_log() {
         test_log: Some("Test log output".to_string()),
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = agent_finding.into_finding();
@@ -832,6 +842,8 @@ fn test_agent_finding_into_finding_preserves_existing_verification_notes() {
         test_log: Some("New test log".to_string()),
         agent_turns: 0,
         tools_used: vec![],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let result = agent_finding.into_finding();
@@ -851,6 +863,8 @@ fn test_agent_finding_serialization_roundtrip() {
         test_log: Some("Test log".to_string()),
         agent_turns: 3,
         tools_used: vec!["file_read".to_string()],
+        sink_reached: false,
+        reached_anchor: None,
     };
 
     let serialized = serde_json::to_string(&finding).unwrap();

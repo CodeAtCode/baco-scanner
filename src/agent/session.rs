@@ -146,19 +146,24 @@ impl AgentSession {
             match self.client.chat_with_tools(&messages, &schemas).await {
                 Ok(response) => {
                     if !response.tool_calls.is_empty() {
-                        let (new_tools_used, new_test_path, new_compile_path, new_messages) =
-                            execute_tool_calls(
-                                &self.tool_registry,
-                                &self.sandbox,
-                                &response,
-                                messages,
-                                &self.progress_cb,
-                                &self.project_root,
-                                turn,
-                                self.max_turns,
-                                "Turn",
-                            )
-                            .await;
+                        let (
+                            new_tools_used,
+                            new_test_path,
+                            new_compile_path,
+                            new_messages,
+                            _new_test_run_output,
+                        ) = execute_tool_calls(
+                            &self.tool_registry,
+                            &self.sandbox,
+                            &response,
+                            messages,
+                            &self.progress_cb,
+                            &self.project_root,
+                            turn,
+                            self.max_turns,
+                            "Turn",
+                        )
+                        .await;
 
                         // Merge results
                         for tool_name in new_tools_used {
@@ -173,6 +178,7 @@ impl AgentSession {
                             compile_path = new_compile_path;
                         }
                         messages = new_messages;
+
                         continue;
                     }
                     // Parse final response for finding data
@@ -283,6 +289,8 @@ impl AgentSession {
                             test_log: None,
                             agent_turns: turn,
                             tools_used,
+                            sink_reached: false,
+                            reached_anchor: None,
                         });
                     }
                     break;
@@ -396,7 +404,8 @@ impl AgentSession {
         ];
 
         let mut turn = 0;
-        let mut test_log = String::new();
+        let mut test_run_output: Option<String> = None;
+        let mut final_content: Option<String> = None;
         let mut test_source_path = None;
         let mut compile_path = None;
         let mut tools_used = Vec::new();
@@ -423,19 +432,24 @@ impl AgentSession {
             match self.client.chat_with_tools(&messages, &schemas).await {
                 Ok(response) => {
                     if !response.tool_calls.is_empty() {
-                        let (new_tools_used, new_test_path, new_compile_path, new_messages) =
-                            execute_tool_calls(
-                                &self.tool_registry,
-                                &self.sandbox,
-                                &response,
-                                messages,
-                                &self.progress_cb,
-                                &self.project_root,
-                                turn,
-                                self.max_turns,
-                                "Verify",
-                            )
-                            .await;
+                        let (
+                            new_tools_used,
+                            new_test_path,
+                            new_compile_path,
+                            new_messages,
+                            new_test_run_output,
+                        ) = execute_tool_calls(
+                            &self.tool_registry,
+                            &self.sandbox,
+                            &response,
+                            messages,
+                            &self.progress_cb,
+                            &self.project_root,
+                            turn,
+                            self.max_turns,
+                            "Verify",
+                        )
+                        .await;
 
                         // Merge results
                         for tool_name in new_tools_used {
@@ -449,15 +463,21 @@ impl AgentSession {
                         if new_compile_path.is_some() {
                             compile_path = new_compile_path;
                         }
+
+                        // Keep the last test_run output (most recent) — it carries
+                        // the REACHED marker, runtime evidence for gate 3
+                        if new_test_run_output.is_some() {
+                            test_run_output = new_test_run_output;
+                        }
+
                         messages = new_messages;
                         continue;
                     }
 
-                    test_log = response.content.clone();
+                    final_content = Some(response.content.clone());
                     break;
                 }
                 Err(e) => {
-                    test_log = format!("Error: {}", e);
                     tracing::error!("LLM verification error turn {}: {}", turn, e);
                     incomplete_reason = Some(format!("verification aborted by LLM error: {}", e));
                     break;
@@ -465,7 +485,18 @@ impl AgentSession {
             }
         }
 
-        let verdict = parse_agent_verdict(&test_log);
+        // Gates come from two distinct sources: compiled/test_passed from the
+        // model's verdict, sink_reached/reached_anchor from the test process output.
+        let verdict = parse_agent_verdict(
+            final_content.as_deref().unwrap_or(""),
+            test_run_output.as_deref(),
+        );
+
+        // Extract fields before borrowing verdict for resolve_verification_outcome
+        // We need to clone reached_anchor because it doesn't implement Copy
+        let sink_reached = verdict.sink_reached;
+        let reached_anchor = verdict.reached_anchor.clone();
+
         let mut verified_finding = finding.clone();
         let (status, notes) = resolve_verification_outcome(incomplete_reason.as_deref(), &verdict);
         verified_finding.verification_status = status;
@@ -475,9 +506,11 @@ impl AgentSession {
             finding: verified_finding,
             compile_path,
             test_source_path,
-            test_log: Some(test_log),
+            test_log: final_content,
             agent_turns: turn,
             tools_used,
+            sink_reached,
+            reached_anchor,
         })
     }
 }
@@ -487,10 +520,20 @@ impl AgentSession {
 // This is noted for future implementation.
 
 /// Parsed outcome of the agent's final verification message.
+///
+/// The three gates (compiled, test_passed, sink_reached) come from runtime evidence:
+/// - compiled/test_passed: from the LLM's JSON verdict report (trust level: LLM self-report)
+/// - sink_reached/reached_anchor: from the test_run tool's stdout marker "REACHED <file>:<line>"
+///   (trust level: runtime evidence from test process, same as compiled/test_passed)
+///
+/// The marker is IGNORED if absent - this is intentional: absence of evidence is not evidence of absence.
+#[derive(Clone)]
 pub struct AgentVerdict {
     pub compiled: bool,
     pub test_passed: bool,
     pub log: String,
+    pub sink_reached: bool,
+    pub reached_anchor: Option<(String, u32)>,
 }
 
 /// Outcome of an agent verification run: the status to record and the notes to keep.
@@ -523,9 +566,12 @@ pub fn resolve_verification_outcome(
     )
 }
 
-/// Models emit either the documented key=value protocol (`compiled=true`) or a
-/// JSON envelope (`compiled`/`test_passed`/`log` fields); accept both.
-pub fn parse_agent_verdict(content: &str) -> AgentVerdict {
+/// Parse agent verdict from LLM response content.
+///
+/// Accepts both JSON envelope and key=value protocol for compiled/test_passed.
+/// The REACHED marker is parsed from the test process output (`test_run_output`),
+/// never from model text — it is runtime evidence, not self-report.
+pub fn parse_agent_verdict(content: &str, test_run_output: Option<&str>) -> AgentVerdict {
     let trimmed = content.trim();
     let json_candidate = trimmed
         .strip_prefix("```json")
@@ -535,25 +581,53 @@ pub fn parse_agent_verdict(content: &str) -> AgentVerdict {
         .map(str::trim)
         .unwrap_or(trimmed);
 
-    if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_candidate) {
-        if let Some(obj) = value.as_object() {
-            let flag = |key: &str| obj.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
-            let log = obj
-                .get("log")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
-                .unwrap_or_else(|| content.to_string());
-            return AgentVerdict {
-                compiled: flag("compiled"),
-                test_passed: flag("test_passed"),
-                log,
-            };
+    let json_flags = serde_json::from_str::<serde_json::Value>(json_candidate)
+        .ok()
+        .and_then(|value| value.as_object().cloned());
+
+    let mut verdict = if let Some(obj) = json_flags {
+        let flag = |key: &str| obj.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
+        let log = obj
+            .get("log")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| content.to_string());
+        AgentVerdict {
+            compiled: flag("compiled"),
+            test_passed: flag("test_passed"),
+            log,
+            sink_reached: false,
+            reached_anchor: None,
+        }
+    } else {
+        AgentVerdict {
+            compiled: content.contains("compiled=true"),
+            test_passed: content.contains("test_passed=true"),
+            log: content.to_string(),
+            sink_reached: false,
+            reached_anchor: None,
+        }
+    };
+
+    // MARKER PROTOCOL: parse "REACHED <file>:<line>" from the test process output.
+    // The marker MUST be printed by the test program at the moment it reaches the
+    // vulnerable sink. If absent, sink_reached = false and reached_anchor = None:
+    // absence of evidence is not evidence of absence.
+    if let Some(output) = test_run_output {
+        if let Some(marker) = output
+            .lines()
+            .find(|line| line.trim().starts_with("REACHED "))
+        {
+            if let Some(colon_pos) = marker.find(':') {
+                let file_part = marker["REACHED ".len()..colon_pos].trim();
+                let line_part = &marker[colon_pos + 1..];
+                if let Ok(line) = line_part.trim().parse::<u32>() {
+                    verdict.sink_reached = true;
+                    verdict.reached_anchor = Some((file_part.to_string(), line));
+                }
+            }
         }
     }
 
-    AgentVerdict {
-        compiled: content.contains("compiled=true"),
-        test_passed: content.contains("test_passed=true"),
-        log: content.to_string(),
-    }
+    verdict
 }

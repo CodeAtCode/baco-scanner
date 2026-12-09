@@ -33,8 +33,8 @@ pub fn generate_markdown_report(findings: &[VulnerabilityFinding], project_name:
 
     // Executive Summary Table
     md.push_str("## Executive Summary\n\n");
-    md.push_str("| Severity | Verified | Supported | Unverified | Total |\n");
-    md.push_str("|----------|----------|-----------|------------|-------|\n");
+    md.push_str("| Severity | Verified | Supported | Proven | Unverified | Total |\n");
+    md.push_str("|----------|----------|-----------|--------|------------|-------|\n");
 
     let mut severity_rows = Vec::new();
     for &severity in &[
@@ -64,6 +64,16 @@ pub fn generate_markdown_report(findings: &[VulnerabilityFinding], project_name:
                     )
             })
             .count();
+        let proven = findings
+            .iter()
+            .filter(|f| {
+                f.severity == severity
+                    && matches!(
+                        classify_finding(&f.evidence, f.confidence_score),
+                        VerificationTier::Proven
+                    )
+            })
+            .count();
         let unverified = findings
             .iter()
             .filter(|f| {
@@ -74,11 +84,11 @@ pub fn generate_markdown_report(findings: &[VulnerabilityFinding], project_name:
                     )
             })
             .count();
-        let total = verified + supported + unverified;
+        let total = verified + supported + proven + unverified;
 
         severity_rows.push(format!(
-            "| **{:?}** | {} | {} | {} | {} |",
-            severity, verified, supported, unverified, total
+            "| **{:?}** | {} | {} | {} | {} | {} |",
+            severity, verified, supported, proven, unverified, total
         ));
     }
     md.push_str(&severity_rows.join("\n"));
@@ -103,6 +113,15 @@ pub fn generate_markdown_report(findings: &[VulnerabilityFinding], project_name:
             )
         })
         .count();
+    let total_proven = findings
+        .iter()
+        .filter(|f| {
+            matches!(
+                classify_finding(&f.evidence, f.confidence_score),
+                VerificationTier::Proven
+            )
+        })
+        .count();
     let total_unverified = findings
         .iter()
         .filter(|f| {
@@ -114,8 +133,8 @@ pub fn generate_markdown_report(findings: &[VulnerabilityFinding], project_name:
         .count();
 
     md.push_str(&format!(
-        "**Totals:** {} verified | {} supported | {} unverified\n\n",
-        total_verified, total_supported, total_unverified
+        "**Totals:** {} verified | {} supported | {} proven | {} unverified\n\n",
+        total_verified, total_supported, total_proven, total_unverified
     ));
 
     // Group findings by severity

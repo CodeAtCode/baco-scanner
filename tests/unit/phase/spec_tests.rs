@@ -13,13 +13,13 @@ use crate::pipeline_test_helpers::{actual_pipeline_phases, sequential_pipeline_p
 #[test]
 fn test_all_phases_count() {
     let all = actual_pipeline_phases();
-    assert_eq!(all.len(), 15, "All phases should be 15");
+    assert_eq!(all.len(), 16, "All phases should be 16");
 }
 
 #[test]
 fn test_sequential_phases_count() {
     let sequential = sequential_pipeline_phases();
-    assert_eq!(sequential.len(), 12, "Sequential phases should be 12");
+    assert_eq!(sequential.len(), 13, "Sequential phases should be 13");
 }
 
 #[test]
@@ -32,19 +32,19 @@ fn test_parallel_phases_count() {
 
 #[test]
 fn test_core_phases_count() {
-    // Core profile now equals all 15 phases (no experimental tier)
+    // Core profile now equals all 16 phases (no experimental tier)
     let core = actual_pipeline_phases();
     assert_eq!(
         core.len(),
-        15,
-        "Core profile should have 15 phases (all phases)"
+        16,
+        "Core profile should have 16 phases (all phases)"
     );
 }
 
 #[test]
 fn test_phase_graph_has_correct_count() {
     let graph = PhaseGraph::new();
-    assert_eq!(graph.phases().len(), 15);
+    assert_eq!(graph.phases().len(), 16);
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn test_phase_metadata_phase_numbers() {
     for phase in graph.phases() {
         let meta = graph.get_metadata(phase).unwrap();
         assert!(meta.phase_number > 0);
-        assert_eq!(meta.total_phases, 15);
+        assert_eq!(meta.total_phases, 16);
     }
 }
 
@@ -76,5 +76,5 @@ fn test_phase_sequence_continues_sequentially() {
 #[test]
 fn test_phase_sequence_ends_with_reporting() {
     let phases = actual_pipeline_phases();
-    assert_eq!(phases[14], ScanPhase::Reporting);
+    assert_eq!(phases[15], ScanPhase::Reporting);
 }

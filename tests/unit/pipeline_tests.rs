@@ -40,8 +40,8 @@ fn test_phase_graph_has_expected_phase_count() {
 
     assert_eq!(
         phases.len(),
-        15,
-        "Expected exactly 15 phases (3 parallel + 12 sequential)"
+        16,
+        "Expected exactly 16 phases (3 parallel + 13 sequential)"
     );
 }
 

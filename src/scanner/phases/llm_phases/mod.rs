@@ -12,6 +12,7 @@ pub use static_analysis::{
     compute_file_priority_score, run_llm_static_analysis, should_analyze_file,
 };
 pub use verification::{
-    RejectedFinding, build_stable_verification_prefix, build_volatile_verification_tail,
-    parse_batch_verification_verdict, parse_verification_verdict, run_llm_verification,
+    RejectedFinding, build_control_path_section, build_stable_verification_prefix,
+    build_volatile_verification_tail, parse_batch_verification_verdict, parse_verification_verdict,
+    run_llm_verification,
 };

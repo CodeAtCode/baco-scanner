@@ -2,9 +2,109 @@
 //!
 //! These tests verify that the verification prompt correctly shows code context
 //! from disk, covering edge cases like missing files and out-of-range lines.
+//! Also covers build_control_path_section (vultriage-gated, KB-free).
+
+/// ScannerConfig with only the vultriage gate varied; everything else default.
+fn make_vultriage_config(enabled: bool) -> baco::config::ScannerConfig {
+    baco::config::ScannerConfig {
+        vultriage: baco::config::VultriageConfig {
+            enabled,
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+fn c_control_path_source() -> String {
+    "int vuln_copy(char *dst, const char *src) {\n    if (!dst || !src) return 0;\n    while (*src) { *dst++ = *src++; }\n    *dst = 0;\n    return 1;\n}\n"
+        .to_string()
+}
+
+#[test]
+fn test_control_path_section_none_config_is_empty() {
+    let findings = vec![make_finding(
+        "/nonexistent/path.c",
+        Some(1),
+        Some("int main() { return 0; }"),
+    )];
+    assert_eq!(build_control_path_section(&findings, None), "");
+}
+
+#[test]
+fn test_control_path_section_vultriage_disabled_is_empty() {
+    let config = make_vultriage_config(false);
+    let findings = vec![make_finding(
+        "/nonexistent/path.c",
+        Some(1),
+        Some("int main() { return 0; }"),
+    )];
+    assert_eq!(build_control_path_section(&findings, Some(&config)), "");
+}
+
+#[test]
+fn test_control_path_section_unsupported_language_is_empty() {
+    let config = make_vultriage_config(true);
+    let temp = std::env::temp_dir().join("control_path_test_unsupported.php");
+    fs::write(&temp, "<?php function vuln_copy($a) { return $a; }").unwrap();
+    let findings = vec![make_finding(temp.to_str().unwrap(), Some(1), None)];
+    assert_eq!(build_control_path_section(&findings, Some(&config)), "");
+    fs::remove_file(&temp).ok();
+}
+
+#[test]
+fn test_control_path_section_emits_control_flow_facts_for_c() {
+    let config = make_vultriage_config(true);
+    let temp = std::env::temp_dir().join("control_path_test_vuln.c");
+    fs::write(&temp, c_control_path_source()).unwrap();
+    let findings = vec![make_finding(temp.to_str().unwrap(), Some(1), None)];
+    let section = build_control_path_section(&findings, Some(&config));
+    // The AST dump is node-type-level (no identifier text), so assert structure markers.
+    assert!(
+        section.contains("=== CONTROL PATH"),
+        "missing section header: {section}"
+    );
+    assert!(
+        section.contains("function_definition"),
+        "no AST function node: {section}"
+    );
+    assert!(
+        section.contains("if_statement"),
+        "no AST branch node: {section}"
+    );
+    assert!(
+        section.contains("Control flow:"),
+        "missing control flow text: {section}"
+    );
+    assert!(
+        section.contains("Data flow:"),
+        "missing data flow text: {section}"
+    );
+    fs::remove_file(&temp).ok();
+}
+
+#[test]
+fn test_control_path_section_falls_back_to_snippet_when_file_missing() {
+    let config = make_vultriage_config(true);
+    let findings = vec![make_finding(
+        "/nonexistent/control_path_missing.c",
+        Some(1),
+        Some("int vuln_copy(char *dst, const char *src) { if (!dst) return 0; return 1; }"),
+    )];
+    let section = build_control_path_section(&findings, Some(&config));
+    assert!(
+        section.contains("=== CONTROL PATH"),
+        "snippet fallback missing: {section}"
+    );
+    assert!(
+        section.contains("if_statement"),
+        "snippet fallback lost AST facts: {section}"
+    );
+}
 
 use baco::findings::{Severity, VulnerabilityFinding};
-use baco::scanner::phases::llm_phases::build_volatile_verification_tail;
+use baco::scanner::phases::llm_phases::{
+    build_control_path_section, build_volatile_verification_tail,
+};
 use std::collections::HashMap;
 use std::fs;
 

@@ -386,7 +386,7 @@ async fn run_parallel_phases(
 }
 
 /// Return the list of sequential scan phases
-fn sequential_phases() -> &'static [ScanPhase; 12] {
+fn sequential_phases() -> &'static [ScanPhase; 13] {
     PhaseSpec::sequential()
 }
 

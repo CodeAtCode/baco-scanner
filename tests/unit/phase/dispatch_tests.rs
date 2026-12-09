@@ -7,7 +7,7 @@ use crate::pipeline_test_helpers::{
 #[test]
 fn test_all_active_phases_exist() {
     let phases = active_phases();
-    assert_eq!(phases.len(), 15, "Should have 15 active phases");
+    assert_eq!(phases.len(), 16, "Should have 16 active phases");
 }
 
 #[test]
@@ -73,11 +73,11 @@ fn test_scan_phase_completeness() {
     all.extend(orphaned_phases());
     all.extend(terminal_phases());
 
-    // ScanPhase has 17 variants total: 15 active + 2 terminal (Complete, Error)
+    // ScanPhase has 18 variants total: 16 active + 2 terminal (Complete, Error)
     assert_eq!(
         all.len(),
-        17,
-        "All 17 ScanPhase variants must be categorized (15 active + 2 terminal)"
+        18,
+        "All 18 ScanPhase variants must be categorized (16 active + 2 terminal)"
     );
 }
 
@@ -100,7 +100,8 @@ fn test_new_phases_have_resume_from_routing() {
     let transitions = vec![
         (ScanPhase::Semgrep, ScanPhase::LlmStaticAnalysis),
         (ScanPhase::LlmStaticAnalysis, ScanPhase::CweRouting),
-        (ScanPhase::CweRouting, ScanPhase::LlmDiscovery),
+        (ScanPhase::CweRouting, ScanPhase::ThreatModel),
+        (ScanPhase::ThreatModel, ScanPhase::LlmDiscovery),
         (ScanPhase::LlmDiscovery, ScanPhase::LlmVerification),
     ];
 

@@ -51,6 +51,7 @@ impl PhaseGraph {
                 ScanPhase::CveBootstrap => "CVE Bootstrap",
                 ScanPhase::Reporting => "Reporting",
                 ScanPhase::Complete => "Complete",
+                ScanPhase::ThreatModel => "Threat Model",
                 ScanPhase::Error => "Error",
             };
 
@@ -59,6 +60,7 @@ impl PhaseGraph {
                 ScanPhase::Semgrep => "Run Semgrep static analysis",
                 ScanPhase::LlmStaticAnalysis => "Analyze files with LLM",
                 ScanPhase::CweRouting => "Route findings to specialized models",
+                ScanPhase::ThreatModel => "Build threat model from org context and detected stack",
                 ScanPhase::LlmDiscovery => "Enrich findings with AI context",
                 ScanPhase::LlmVerification => "Verify findings with AI",
                 ScanPhase::Validate => {

@@ -58,15 +58,16 @@ fn temp_checkpoint_path(test_name: &str) -> String {
 }
 
 // ============================================================================
-// TEST 1: Table test for all 20 sequential phases
+// TEST 1: Table test for all 13 sequential phases
 // ============================================================================
 
 #[test]
-fn test_sequential_phase_12_phase_table() {
+fn test_sequential_phase_13_phase_table() {
     // Test that resume_from(phase) equals the next phase in sequential_phases order
     // This pins the exact mapping verified in audit
     let sequential_phases = [
         ScanPhase::CweRouting,
+        ScanPhase::ThreatModel,
         ScanPhase::LlmDiscovery,
         ScanPhase::LlmVerification,
         ScanPhase::Validate,

@@ -199,6 +199,9 @@ impl Tool for TestRunTool {
             Ok(ToolResult {
                 tool_call_id: "test_run".to_string(),
                 success: true,
+                // MARKER PROTOCOL: The test program MUST print a single line to stdout at the moment
+                // it reaches the vulnerable sink: REACHED <finding_file>:<finding_line>
+                // This is runtime evidence from the test process, not model self-report.
                 output: run_result.output,
             })
         } else {

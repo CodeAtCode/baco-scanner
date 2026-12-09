@@ -38,7 +38,9 @@ pub fn apply_evidence_gate(
                 let tier = classify_finding(&f.evidence, f.confidence_score);
                 matches!(
                     tier,
-                    VerificationTier::Verified | VerificationTier::Supported
+                    VerificationTier::Verified
+                        | VerificationTier::Supported
+                        | VerificationTier::Proven
                 )
             })
             .cloned()

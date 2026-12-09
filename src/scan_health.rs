@@ -339,6 +339,7 @@ pub fn phase_name(phase: &ScanPhase) -> String {
         ScanPhase::Indexing => "Indexing".to_string(),
         ScanPhase::Semgrep => "Semgrep".to_string(),
         ScanPhase::CweRouting => "CweRouting".to_string(),
+        ScanPhase::ThreatModel => "ThreatModel".to_string(),
         ScanPhase::LlmStaticAnalysis => "LlmStaticAnalysis".to_string(),
         ScanPhase::LlmDiscovery => "LlmDiscovery".to_string(),
         ScanPhase::LlmVerification => "LlmVerification".to_string(),

@@ -75,10 +75,8 @@ fn test_discovery_stable_prefix_identical() {
     finding2.cwe_id = Some("CWE-79".to_string());
     finding2.severity = baco::findings::Severity::High;
 
-    let hunt_prompts: HashMap<String, String> = HashMap::new();
-
-    let prefix1 = build_stable_discovery_prefix(&[finding1.clone()], &hunt_prompts);
-    let prefix2 = build_stable_discovery_prefix(&[finding2.clone()], &hunt_prompts);
+    let prefix1 = build_stable_discovery_prefix(&[finding1.clone()]);
+    let prefix2 = build_stable_discovery_prefix(&[finding2.clone()]);
 
     assert_eq!(
         prefix1, prefix2,

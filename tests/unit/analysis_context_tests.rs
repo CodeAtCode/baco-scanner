@@ -37,6 +37,7 @@ fn test_save_with_data() {
     let tmp_dir = tempfile::tempdir().unwrap();
 
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec!["Invariant 1".to_string(), "Invariant 2".to_string()],
         findings_so_far: vec!["Finding 1".to_string()],
     };
@@ -78,6 +79,7 @@ fn test_load_restores_saved_context() {
     let tmp_dir = tempfile::tempdir().unwrap();
 
     let original = AnalysisContext {
+        threat_model: None,
         invariants: vec!["No unauthenticated access".to_string()],
         findings_so_far: vec!["CWE-79: XSS".to_string(), "CWE-89: SQLi".to_string()],
     };
@@ -94,6 +96,7 @@ fn test_load_with_empty_invariants() {
     let tmp_dir = tempfile::tempdir().unwrap();
 
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec![],
         findings_so_far: vec![],
     };
@@ -109,6 +112,7 @@ fn test_load_with_multiple_findings() {
     let tmp_dir = tempfile::tempdir().unwrap();
 
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec![],
         findings_so_far: vec![
             "CWE-79: XSS in header".to_string(),
@@ -213,6 +217,7 @@ fn test_save_load_with_very_long_strings() {
 
     let long_string = "x".repeat(10000);
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec![long_string.clone()],
         findings_so_far: vec![long_string.clone()],
     };
@@ -229,6 +234,7 @@ fn test_save_load_with_unicode_content() {
     let tmp_dir = tempfile::tempdir().unwrap();
 
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec!["Invariant: 不变量".to_string()],
         findings_so_far: vec!["Finding: 发现".to_string()],
     };
@@ -246,6 +252,7 @@ fn test_save_overwrites_existing_file() {
 
     // Save first context
     let ctx1 = AnalysisContext {
+        threat_model: None,
         invariants: vec![],
         findings_so_far: vec![],
     };
@@ -253,6 +260,7 @@ fn test_save_overwrites_existing_file() {
 
     // Save second context
     let ctx2 = AnalysisContext {
+        threat_model: None,
         invariants: vec![],
         findings_so_far: vec![],
     };
@@ -270,6 +278,7 @@ fn test_save_overwrites_existing_file() {
 fn test_context_save_load() {
     let tmp = tempfile::tempdir().unwrap();
     let ctx = AnalysisContext {
+        threat_model: None,
         invariants: vec!["No unauthenticated access".to_string()],
         findings_so_far: vec!["CWE-79: XSS in header".to_string()],
     };

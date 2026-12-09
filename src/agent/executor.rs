@@ -81,6 +81,8 @@ pub fn create_empty_finding(
         test_log: None,
         agent_turns: turn,
         tools_used,
+        sink_reached: false,
+        reached_anchor: None,
     }
 }
 
@@ -133,11 +135,14 @@ pub fn create_audit_finding(
         test_log: None,
         agent_turns: turn,
         tools_used,
+        sink_reached: false,
+        reached_anchor: None,
     }
 }
 
 /// Execute tool calls from an LLM response and update messages
-/// Returns: (tools_used, test_source_path, compile_path, updated_messages)
+/// Returns: (tools_used, test_source_path, compile_path, updated_messages, test_run_output)
+/// test_run_output contains the stdout/stderr from the last test_run tool execution
 #[allow(clippy::too_many_arguments)]
 pub async fn execute_tool_calls(
     tool_registry: &ToolRegistry,
@@ -154,10 +159,12 @@ pub async fn execute_tool_calls(
     Option<PathBuf>,
     Option<PathBuf>,
     Vec<ChatMessage>,
+    Option<String>,
 ) {
     let mut tools_used = Vec::new();
     let mut test_source_path = None;
     let mut compile_path = None;
+    let mut test_run_output: Option<String> = None;
 
     for tool_call in &response.tool_calls {
         if let Some(tool) = tool_registry.get(&tool_call.name) {
@@ -174,6 +181,13 @@ pub async fn execute_tool_calls(
                 }
                 Err(e) => format!("Tool {} error: {}\n\n", tool_call.name, e),
             };
+
+            // Capture test_run output for marker parsing
+            if tool_call.name == "test_run" && result.is_ok() {
+                if let Ok(r) = &result {
+                    test_run_output = Some(r.output.clone());
+                }
+            }
 
             // Capture test source path if file_write was used
             if tool_call.name == "file_write" {
@@ -206,5 +220,11 @@ pub async fn execute_tool_calls(
 
     progress_cb(format!("{} {}/{}", turn_label, turn, max_turns));
 
-    (tools_used, test_source_path, compile_path, messages)
+    (
+        tools_used,
+        test_source_path,
+        compile_path,
+        messages,
+        test_run_output,
+    )
 }

@@ -347,20 +347,33 @@ pub fn print_scan_summary(
 
     // Evidence tier summary when gating is active
     if evidence_gate_enabled {
-        let mut tier_counts = (0, 0, 0); // (verified, supported, unverified)
+        // Use a map for cleaner tier counting with Proven support
+        let mut tier_counts = std::collections::HashMap::new();
         for finding in &findings {
             let tier =
                 crate::evidence::classify_finding(&finding.evidence, finding.confidence_score);
-            match tier {
-                crate::evidence::VerificationTier::Verified => tier_counts.0 += 1,
-                crate::evidence::VerificationTier::Supported => tier_counts.1 += 1,
-                crate::evidence::VerificationTier::Unverified => tier_counts.2 += 1,
-            }
+            *tier_counts.entry(tier).or_insert(0) += 1;
         }
+        let verified = tier_counts
+            .get(&crate::evidence::VerificationTier::Verified)
+            .copied()
+            .unwrap_or(0);
+        let supported = tier_counts
+            .get(&crate::evidence::VerificationTier::Supported)
+            .copied()
+            .unwrap_or(0);
+        let proven = tier_counts
+            .get(&crate::evidence::VerificationTier::Proven)
+            .copied()
+            .unwrap_or(0);
+        let unverified = tier_counts
+            .get(&crate::evidence::VerificationTier::Unverified)
+            .copied()
+            .unwrap_or(0);
         ui.emit(format!(
-            "Evidence gate: {} verified, {} supported, {} unverified (kept in findings.json \
+            "Evidence gate: {} verified, {} supported, {} proven, {} unverified (kept in findings.json \
              and the HTML appendix; omitted from SARIF and Markdown)",
-            tier_counts.0, tier_counts.1, tier_counts.2
+            verified, supported, proven, unverified
         ));
     }
 

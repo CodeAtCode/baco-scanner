@@ -317,33 +317,33 @@ fn test_executive_summary_table_structure() {
 
     // Should have table header
     assert!(
-        report.contains("| Severity | Verified | Supported | Unverified | Total |"),
+        report.contains("| Severity | Verified | Supported | Proven | Unverified | Total |"),
         "Report should have executive summary table header"
     );
 
     // Critical should show 2 total
     assert!(
-        report.contains("| **Critical** | 0 | 0 | 2 | 2 |"),
+        report.contains("| **Critical** | 0 | 0 | 0 | 2 | 2 |"),
         "Critical row should show 2 findings"
     );
 
     // High should show 1 total
     assert!(
-        report.contains("| **High** | 0 | 0 | 1 | 1 |"),
+        report.contains("| **High** | 0 | 0 | 0 | 1 | 1 |"),
         "High row should show 1 finding"
     );
 
     // Medium, Low, Info should show 0
     assert!(
-        report.contains("| **Medium** | 0 | 0 | 0 | 0 |"),
+        report.contains("| **Medium** | 0 | 0 | 0 | 0 | 0 |"),
         "Medium row should show 0 findings"
     );
     assert!(
-        report.contains("| **Low** | 0 | 0 | 0 | 0 |"),
+        report.contains("| **Low** | 0 | 0 | 0 | 0 | 0 |"),
         "Low row should show 0 findings"
     );
     assert!(
-        report.contains("| **Info** | 0 | 0 | 0 | 0 |"),
+        report.contains("| **Info** | 0 | 0 | 0 | 0 | 0 |"),
         "Info row should show 0 findings"
     );
 }
@@ -616,5 +616,5 @@ fn test_overall_totals_calculation() {
     eprintln!("report: {}", report);
 
     // All should be supported (no evidence but default confidence)
-    assert!(report.contains("**Totals:** 0 verified | 3 supported | 0 unverified"));
+    assert!(report.contains("**Totals:** 0 verified | 3 supported | 0 proven | 0 unverified"));
 }

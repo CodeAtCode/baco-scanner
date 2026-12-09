@@ -75,6 +75,10 @@ impl PromptEngine {
                 .cloned()
                 .unwrap_or_default(),
             reporting: loaded_prompts.get("reporting").cloned().unwrap_or_default(),
+            threat_model: loaded_prompts
+                .get("threat_model")
+                .cloned()
+                .unwrap_or_default(),
         };
 
         // Load hunt prompts
@@ -122,6 +126,7 @@ impl PromptEngine {
             BacoPhase::ConfidenceScoring => self.defaults.confidence_scoring.clone(),
             BacoPhase::AiAggregation => self.defaults.ai_aggregation.clone(),
             BacoPhase::Reporting => self.defaults.reporting.clone(),
+            BacoPhase::ThreatModel => self.defaults.threat_model.clone(),
             // six-phase orchestration - use discovery/verification defaults
             BacoPhase::Hunt => self.defaults.llm_discovery.clone(),
             BacoPhase::Validate => self.defaults.llm_verification.clone(),

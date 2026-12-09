@@ -136,6 +136,7 @@ mod error_taxonomy_edge_tests;
 mod error_taxonomy_tests;
 mod eval_tests;
 mod evidence_gate_e2e_tests;
+mod evidence_poc_gates_tests;
 mod evidence_tests;
 mod file_hash_tests;
 mod findings_id_tests;
@@ -196,6 +197,7 @@ mod tickets_coverage;
 mod tools_tests;
 mod triage_rag_tests;
 mod triage_tests;
+mod triage_window_tests;
 mod truncate_code_tests;
 mod ui_tests;
 mod validation_success_path_tests;
@@ -243,6 +245,9 @@ mod test_hygiene_tests;
 
 // Bug verification tests for checkpoint resume state persistence
 mod checkpoint_resume_state_bug_tests;
+
+// Threat model tests
+mod threat_model_tests;
 // Bug verification tests for run_store timestamp resolution
 mod run_store_timestamp_bug_tests;
 // Verification test for file hash store persistence (VERIFY-ONLY)

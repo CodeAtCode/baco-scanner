@@ -146,7 +146,7 @@ async fn test_execute_single_file_read() {
     let response = make_test_response("file_read", serde_json::json!({ "path": "test.txt" }));
     let messages = vec![ChatMessage::user("initial message")];
 
-    let (tools_used, test_path, compile_path, messages) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -184,7 +184,7 @@ async fn test_execute_single_file_write() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, _) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -222,7 +222,7 @@ async fn test_execute_single_test_compile() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, _) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -272,7 +272,7 @@ async fn test_execute_multiple_tools_sequential() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _test_path, _, messages) = execute_tool_calls(
+    let (tools_used, _test_path, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -321,7 +321,7 @@ async fn test_execute_tools_unique_tracking() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, _) = execute_tool_calls(
+    let (tools_used, _, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -382,7 +382,7 @@ async fn test_execute_all_five_tools() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, _) = execute_tool_calls(
+    let (tools_used, _, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -421,7 +421,7 @@ async fn test_execute_tool_unknown_tool_name() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -457,7 +457,7 @@ async fn test_execute_tool_file_read_missing_file() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -504,7 +504,7 @@ async fn test_execute_tool_mixed_success_failure() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -540,7 +540,7 @@ async fn test_execute_empty_tool_calls() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, test_path, compile_path, messages) = execute_tool_calls(
+    let (tools_used, test_path, compile_path, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -580,7 +580,7 @@ async fn test_execute_tool_with_null_id() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, _) = execute_tool_calls(
+    let (tools_used, _, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -615,7 +615,7 @@ async fn test_execute_tool_with_empty_arguments() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -644,7 +644,7 @@ async fn test_execute_with_many_turns_parameters() {
     let response = make_test_response("file_read", serde_json::json!({ "path": "test.txt" }));
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -684,7 +684,7 @@ async fn test_file_write_path_capture_with_subdir() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, test_path, _, _) = execute_tool_calls(
+    let (_, test_path, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -721,7 +721,7 @@ async fn test_test_compile_path_capture_with_subdir() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, _, compile_path, _) = execute_tool_calls(
+    let (_, _, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -758,7 +758,7 @@ async fn test_file_write_missing_path_argument() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, test_path, _, _) = execute_tool_calls(
+    let (_, test_path, _, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -794,7 +794,7 @@ async fn test_test_compile_missing_source_path_argument() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, _, compile_path, _) = execute_tool_calls(
+    let (_, _, compile_path, _, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -829,7 +829,7 @@ async fn test_message_flow_preserves_initial_messages() {
         ChatMessage::user("user question"),
     ];
 
-    let (_, _, _, result_messages) = execute_tool_calls(
+    let (_, _, _, result_messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -857,7 +857,7 @@ async fn test_message_content_formatting() {
     let response = make_test_response("file_read", serde_json::json!({ "path": "test.txt" }));
     let messages = vec![ChatMessage::user("test")];
 
-    let (_, _, _, messages) = execute_tool_calls(
+    let (_, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,
@@ -988,7 +988,7 @@ async fn test_executor_with_minimal_registry() {
 
     let messages = vec![ChatMessage::user("test")];
 
-    let (tools_used, _, _, messages) = execute_tool_calls(
+    let (tools_used, _, _, messages, _) = execute_tool_calls(
         &registry,
         &sandbox,
         &response,

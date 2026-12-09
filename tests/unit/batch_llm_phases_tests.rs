@@ -137,6 +137,7 @@ async fn test_verification_batching_call_count() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     let (results, _fallback_count) = results;
@@ -179,6 +180,7 @@ async fn test_verification_batch_single_bad_item() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     let (results, _fallback_count) = results;
@@ -216,6 +218,7 @@ async fn test_verification_batch_whole_batch_garbage_fallback() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     let (results, _fallback_count) = results;
@@ -381,6 +384,7 @@ async fn test_verification_batch_exact_boundary() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     let (results, _fallback_count) = results;

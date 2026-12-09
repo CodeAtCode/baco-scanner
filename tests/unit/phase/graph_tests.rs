@@ -15,9 +15,9 @@ fn test_phase_graph_construction() {
 }
 
 #[test]
-fn test_phase_graph_has_15_phases() {
+fn test_phase_graph_has_16_phases() {
     let graph = PhaseGraph::new();
-    assert_eq!(graph.phases().len(), 15);
+    assert_eq!(graph.phases().len(), 16);
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn test_phase_graph_start_phase() {
 fn test_phase_graph_end_phase() {
     let graph = PhaseGraph::new();
     let phases = graph.phases();
-    assert_eq!(phases[14], ScanPhase::Reporting);
+    assert_eq!(phases[15], ScanPhase::Reporting);
 }
 
 #[test]

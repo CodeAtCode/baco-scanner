@@ -237,3 +237,14 @@ pub const DEFAULT_PACVD_LEVEL: u8 = 2;
 pub fn default_pacvd_level() -> u8 {
     DEFAULT_PACVD_LEVEL
 }
+
+/// Configuration for the threat-model stage (Hyenas-inspired).
+/// Runs a single LLM call before discovery to build a threat model
+/// from org context and detected project stack.
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ThreatModelConfig {
+    /// Whether the threat-model stage is enabled (default: false)
+    #[serde(default)]
+    pub enabled: bool,
+}

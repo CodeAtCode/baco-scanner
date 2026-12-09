@@ -259,6 +259,7 @@ async fn test_bug_i_confirmed_preserved_on_llm_error() {
         &primitives,
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 
@@ -285,6 +286,7 @@ async fn test_bug_i_false_positive_downgraded_on_llm_error() {
         &primitives,
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 

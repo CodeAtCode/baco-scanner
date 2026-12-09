@@ -41,6 +41,13 @@ fn make_finding(id: &str, severity: Severity, tier: VerificationTier) -> Vulnera
                 timestamp: now,
             },
         ],
+        VerificationTier::Proven => vec![Evidence {
+            source: EvidenceSource::SecurityAgentVerification("poc verified".to_string()),
+            weight: 1.0,
+            detail: "gates: compiled=true test_passed=true sink_reached=true anchor=src/test.rs:42"
+                .to_string(),
+            timestamp: now,
+        }],
         VerificationTier::Unverified => vec![Evidence {
             source: EvidenceSource::LlmAnalysis("model".to_string()),
             weight: 1.0,
@@ -57,6 +64,7 @@ fn make_finding(id: &str, severity: Severity, tier: VerificationTier) -> Vulnera
         confidence_score: match tier {
             VerificationTier::Verified => 0.95,
             VerificationTier::Supported => 0.75,
+            VerificationTier::Proven => 0.9,
             VerificationTier::Unverified => 0.4,
         },
         evidence,
@@ -136,7 +144,7 @@ fn test_apply_evidence_gate_enabled_filters_unverified() {
         let tier = classify_finding(&f.evidence, f.confidence_score);
         matches!(
             tier,
-            VerificationTier::Verified | VerificationTier::Supported
+            VerificationTier::Verified | VerificationTier::Supported | VerificationTier::Proven
         )
     }));
 

@@ -6,6 +6,7 @@ use crate::findings::VulnerabilityFinding;
 use crate::llm;
 use crate::org_context;
 use crate::prompt::engine::PromptEngine;
+use crate::prompt::templates::cwe_to_hunt_domain;
 use crate::scanner::phases::PhaseConfig;
 use crate::scanner::progress::progress_position;
 use std::collections::HashMap;
@@ -13,11 +14,9 @@ use std::sync::Arc;
 
 /// Build stable prefix for discovery prompt (byte-stable across findings in same phase)
 /// Returns the prefix that should be cached by LLM providers.
-pub fn build_stable_discovery_prefix(
-    _findings: &[VulnerabilityFinding],
-    hunt_prompts: &HashMap<String, String>,
-) -> String {
-    let mut prefix = String::from(
+/// This is a base prefix without hunt domain guidance; domains are added per-finding.
+pub fn build_stable_discovery_prefix(_findings: &[VulnerabilityFinding]) -> String {
+    String::from(
         "You are a security vulnerability analyzer. Output valid JSON only.\n\n\
          Enrich the following security findings with descriptions and recommendations.\n\
          Return JSON with format:\n\
@@ -25,19 +24,52 @@ pub fn build_stable_discovery_prefix(
            \"description\": \"Detailed explanation of the vulnerability\",\n\
            \"fix_code\": \"The secure version of the code or fix suggestion\"\n\
          }\n\n",
-    );
+    )
+}
 
-    // Add hunt domain guidance (stable within phase)
-    for (domain, hunt_prompt) in hunt_prompts {
-        if !hunt_prompt.is_empty() {
-            prefix.push_str(&format!(
-                "=== HUNT MODULE: {} ===\n{}\n=== END HUNT MODULE ===\n\n",
-                domain, hunt_prompt
-            ));
+fn hunt_module_block(domain: &str, prompt: &str) -> String {
+    format!(
+        "\n\n=== HUNT MODULE: {} ===\n{}\n=== END HUNT MODULE ===\n\n",
+        domain, prompt
+    )
+}
+
+/// Select the hunt-module guidance for one finding: the CWE-routed domain's prompt
+/// first, falling back to the language-selected domains when the finding has no
+/// routed CWE or the routed domain has no prompt. Returns None when no module text
+/// applies — the discovery prompt then stays without hunt guidance.
+pub fn select_hunt_context_for_finding(
+    finding: &VulnerabilityFinding,
+    hunt_prompts: &HashMap<String, String>,
+    languages: &[String],
+) -> Option<String> {
+    if hunt_prompts.is_empty() {
+        return None;
+    }
+
+    let mut contexts: Vec<String> = Vec::new();
+
+    if let Some(cwe) = &finding.cwe_id {
+        if let Some(domain) = cwe_to_hunt_domain(cwe) {
+            if let Some(prompt) = hunt_prompts.get(domain) {
+                contexts.push(hunt_module_block(domain, prompt));
+            }
         }
     }
 
-    prefix
+    if contexts.is_empty() {
+        for domain in PromptEngine::select_hunt_domains(languages) {
+            if let Some(prompt) = hunt_prompts.get(&domain) {
+                contexts.push(hunt_module_block(&domain, prompt));
+            }
+        }
+    }
+
+    if contexts.is_empty() {
+        None
+    } else {
+        Some(contexts.join(""))
+    }
 }
 
 /// Build volatile tail for discovery prompt (finding-specific content)
@@ -231,32 +263,26 @@ pub async fn run_llm_discovery(
             None
         };
 
-        // Build hunt prompt context if enabled
-        let hunt_context = if config.scanner.performance.enable_hunt_prompts {
-            let engine = PromptEngine::new();
-            let selected_domains = PromptEngine::select_hunt_domains(&config.project.languages);
-
-            let mut contexts: Vec<String> = Vec::new();
-            for domain in selected_domains {
-                if let Some(prompt) = engine.get_hunt_prompt(&domain) {
-                    contexts.push(format!("\n\n=== HUNT MODULE: {} ===\n{}", domain, prompt));
-                }
-            }
-
-            if contexts.is_empty() {
-                None
-            } else {
-                Some(contexts.join(""))
-            }
-        } else {
-            None
-        };
-
         // Enrich findings that need discovery
         let total_findings = needs_discovery.len();
         let use_agent_mode = config.agent.enabled;
 
         let mut enriched_findings = Vec::with_capacity(total_findings);
+
+        // Build hunt prompts once for all findings
+        let hunt_prompts = if config.scanner.performance.enable_hunt_prompts {
+            let engine = PromptEngine::new();
+            let mut prompts: HashMap<String, String> = HashMap::new();
+            for (domain, prompt) in &engine.hunt_prompts {
+                if !prompt.is_empty() {
+                    prompts.insert(domain.clone(), prompt.clone());
+                }
+            }
+            prompts
+        } else {
+            HashMap::new()
+        };
+
         for (i, mut finding) in needs_discovery.into_iter().enumerate() {
             pb.set_position(progress_position(base, i, total_findings));
             pb.set_message(format!(
@@ -329,20 +355,22 @@ pub async fn run_llm_discovery(
                 }
             } else {
                 // Build stable prefix + volatile tail for prompt caching
-                // Convert hunt_context to HashMap for the stable prefix helper
-                let hunt_prompts: HashMap<String, String> = if let Some(ref hunt_ctx) = hunt_context
-                {
-                    // Simple conversion: use "discovery" as the domain key
-                    HashMap::from([("discovery".to_string(), hunt_ctx.clone())])
-                } else {
-                    HashMap::new()
-                };
+                // Per-finding hunt guidance: CWE-routed domain first, language fallback
+                let hunt_context = select_hunt_context_for_finding(
+                    &finding,
+                    &hunt_prompts,
+                    &config.project.languages,
+                );
 
-                let stable_prefix =
-                    build_stable_discovery_prefix(std::slice::from_ref(&finding), &hunt_prompts);
+                let stable_prefix = build_stable_discovery_prefix(std::slice::from_ref(&finding));
                 let volatile_tail = build_volatile_discovery_tail(&finding);
 
                 let mut user_prompt = format!("{}{}", stable_prefix, volatile_tail);
+
+                // Append per-finding hunt context via CWE routing
+                if let Some(ref hunt_ctx) = hunt_context {
+                    user_prompt.push_str(hunt_ctx);
+                }
 
                 // Prepend prior runs skip list if available (semi-stable: stable within scan)
                 if let Some(ref skip_list) = prior_skip_list {
@@ -370,6 +398,27 @@ pub async fn run_llm_discovery(
                 if let Some(ref org_ctx) = org_context::render(&config.org_context) {
                     user_prompt.push_str("\n\n");
                     user_prompt.push_str(org_ctx);
+                }
+
+                // Append threat model if available (injected from AnalysisContext)
+                if let Some(ref threat_model) = scanner.state.borrow().threat_model {
+                    user_prompt.push_str("\n\n=== THREAT MODEL ===\n");
+                    user_prompt.push_str(&format!(
+                        "Trust Boundaries: {}\n",
+                        threat_model.trust_boundaries.join(", ")
+                    ));
+                    user_prompt.push_str(&format!(
+                        "Entry Points: {}\n",
+                        threat_model.entry_points.join(", ")
+                    ));
+                    user_prompt.push_str(&format!(
+                        "High-Value Assets: {}\n",
+                        threat_model.high_value_assets.join(", ")
+                    ));
+                    user_prompt.push_str(&format!(
+                        "Attacker Profile: {}\n",
+                        threat_model.attacker_profile
+                    ));
                 }
 
                 let messages = vec![

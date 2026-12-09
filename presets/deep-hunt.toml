@@ -1,0 +1,48 @@
+# BACO preset — deep hunt: PoC-backed verification profile
+# Generic LLM-depth profile; pair with language knowledge (fp_patterns, semgrep
+# rules) via user config, which layers on top of this preset.
+[project]
+name = "deep-hunt"
+
+[llm]
+temperature = 0.0
+max_concurrent = 4
+enable_llm_cache = true
+
+[llm.phases.discovery]
+models = ["mistral-small"]
+
+[llm.phases.static_analysis]
+models = ["mistral-small"]
+
+[llm.phases.verification]
+model = "mistral-medium"
+
+[llm.phases.aggregation]
+model = "mistral-medium"
+
+[agent]
+enabled = true
+max_turns = 20
+tool_timeout_secs = 300
+run_compiled_code = true
+
+[output]
+evidence_gate = true
+
+[budget]
+enabled = true
+max_llm_calls = 500
+reserve_percent_for_high_risk = 20
+
+[vultriage]
+enabled = true
+
+[pacvd]
+enabled = true
+
+[triage]
+enabled = true
+model = "mistral-small"
+batch_size = 8
+suspicion_threshold = 0.3

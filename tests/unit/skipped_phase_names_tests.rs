@@ -16,8 +16,8 @@ fn test_skipped_sequential_phase_names_matches_the_sequential_pipeline() {
     );
     assert_eq!(
         names.len(),
-        12,
-        "the core pipeline has twelve sequential phases"
+        13,
+        "the core pipeline has thirteen sequential phases"
     );
 }
 

@@ -7,7 +7,7 @@
 
 use baco::config::{
     LlmConfig, LlmPhaseConfig, OutputConfig, PerformanceSettings, ProjectConfig, ScannerConfig,
-    ScannerSettings, SemgrepSettings,
+    ScannerSettings, SemgrepSettings, ThreatModelConfig,
 };
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -51,6 +51,7 @@ pub fn create_test_config() -> ScannerConfig {
             exclude_paths: vec![],
             incremental_scan: false,
             suppressions_file: None,
+            threat_model: ThreatModelConfig { enabled: false },
 
             semgrep: SemgrepSettings {
                 ..Default::default()

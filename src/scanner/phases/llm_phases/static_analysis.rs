@@ -612,7 +612,7 @@ struct TriageResponse {
 /// This is a budget, not a bug, but it is a real limit: an entry point below
 /// line 30 is invisible to triage. Kept as a named constant so the cost of
 /// raising it is visible wherever it is discussed.
-pub const TRIAGE_SNIPPET_LINES: usize = 30;
+pub const TRIAGE_SNIPPET_LINES: usize = 80;
 
 /// Fraction of files triage may discard before the result is distrusted.
 ///

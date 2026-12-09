@@ -69,10 +69,11 @@ BACO runs a phased pipeline that progressively refines findings:
 4. **Score** — confidence calibration with citation verification
 5. **Report** — JSON, HTML, SARIF, Markdown outputs
 
-The pipeline is a fixed 15-phase core (3 parallel + 12 sequential): indexing,
-semgrep, LLM static analysis, then CWE routing, LLM discovery, LLM verification,
-validate, ticket cross-reference, git analysis, cross-file analysis, confidence
-scoring, AI aggregation, root-cause dedup, CVE bootstrap and reporting.
+The pipeline is a fixed 16-phase core (3 parallel + 13 sequential): indexing,
+semgrep, LLM static analysis, then CWE routing, threat modeling, LLM discovery,
+LLM verification, validate, ticket cross-reference, git analysis, cross-file
+analysis, confidence scoring, AI aggregation, root-cause dedup, CVE bootstrap
+and reporting.
 See [Architecture](docs/architecture.md) for the phase graph and
 [Configuration](docs/configuration.md) for the enabling flags.
 

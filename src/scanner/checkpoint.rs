@@ -11,6 +11,7 @@ pub enum ScanPhase {
     Semgrep,
     CweRouting,
     LlmStaticAnalysis,
+    ThreatModel,
     LlmDiscovery,
     LlmVerification,
     // CORRECT paper (arxiv:2504.13474) — LLM-as-judge rationale validation
@@ -34,6 +35,7 @@ impl fmt::Display for ScanPhase {
             ScanPhase::Semgrep => write!(f, "Semgrep"),
             ScanPhase::CweRouting => write!(f, "CweRouting"),
             ScanPhase::LlmStaticAnalysis => write!(f, "LlmStaticAnalysis"),
+            ScanPhase::ThreatModel => write!(f, "ThreatModel"),
             ScanPhase::LlmDiscovery => write!(f, "LlmDiscovery"),
             ScanPhase::LlmVerification => write!(f, "LlmVerification"),
             ScanPhase::Validate => write!(f, "Validate"),

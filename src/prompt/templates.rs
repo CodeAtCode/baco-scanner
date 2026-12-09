@@ -37,6 +37,7 @@ pub enum BacoPhase {
     ConfidenceScoring,
     AiAggregation,
     Reporting,
+    ThreatModel,
     // six-phase orchestration variants
     Hunt,
     Validate,
@@ -67,6 +68,7 @@ impl std::fmt::Display for BacoPhase {
             BacoPhase::ConfidenceScoring => write!(f, "confidence_scoring"),
             BacoPhase::AiAggregation => write!(f, "ai_aggregation"),
             BacoPhase::Reporting => write!(f, "reporting"),
+            BacoPhase::ThreatModel => write!(f, "threat_model"),
             // six-phase orchestration variants
             BacoPhase::Hunt => write!(f, "hunt"),
             BacoPhase::Validate => write!(f, "validate"),
@@ -130,6 +132,7 @@ pub struct DefaultPrompts {
     pub confidence_scoring: String,
     pub ai_aggregation: String,
     pub reporting: String,
+    pub threat_model: String,
 }
 
 impl Default for DefaultPrompts {
@@ -146,6 +149,7 @@ impl Default for DefaultPrompts {
             confidence_scoring: Self::confidence_scoring_template(),
             ai_aggregation: Self::ai_aggregation_template(),
             reporting: Self::reporting_template(),
+            threat_model: Self::threat_model_template(),
         }
     }
 }
@@ -208,6 +212,10 @@ impl DefaultPrompts {
     fn reporting_template() -> String {
         bundled_prompt(include_str!("../../prompts/phases/reporting.md"))
     }
+
+    fn threat_model_template() -> String {
+        bundled_prompt(include_str!("../../prompts/phases/threat_model.md"))
+    }
 }
 
 /// Get default prompt for a phase, applying project type customization
@@ -225,6 +233,7 @@ pub fn get_default_prompt(phase: &BacoPhase, _project_type: &ProjectType) -> Str
         BacoPhase::ConfidenceScoring => defaults.confidence_scoring,
         BacoPhase::AiAggregation => defaults.ai_aggregation,
         BacoPhase::Reporting => defaults.reporting,
+        BacoPhase::ThreatModel => defaults.threat_model,
         // six-phase orchestration - use generic prompts
         BacoPhase::Hunt => defaults.llm_discovery,
         BacoPhase::Validate => defaults.llm_verification,

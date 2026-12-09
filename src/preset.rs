@@ -22,6 +22,9 @@ pub const BUILTIN_PRESETS: &[&str] = &[
     "litellm",
     "oss-python",
     "oss-monorepo",
+    "go",
+    "javascript",
+    "deep-hunt",
 ];
 
 /// A preset overlay that merges into ScannerConfig
@@ -43,6 +46,12 @@ pub struct PresetOverlay {
     pub agent: Option<crate::config::AgentConfig>,
     #[serde(default)]
     pub knowledge: Option<crate::config::KnowledgeConfig>,
+    #[serde(default)]
+    pub output: Option<crate::config::OutputConfig>,
+    #[serde(default)]
+    pub vultriage: Option<crate::config::VultriageConfig>,
+    #[serde(default)]
+    pub pacvd: Option<crate::config::PacvdConfig>,
 }
 
 impl PresetOverlay {
@@ -156,6 +165,11 @@ impl PresetOverlay {
             } else if !llm.phases.aggregation.model.is_empty() {
                 base.llm.phases.aggregation.model = llm.phases.aggregation.model.clone();
             }
+            if !llm.phases.static_analysis.models.is_empty() {
+                base.llm.phases.static_analysis.models = llm.phases.static_analysis.models.clone();
+            } else if !llm.phases.static_analysis.model.is_empty() {
+                base.llm.phases.static_analysis.model = llm.phases.static_analysis.model.clone();
+            }
         }
 
         if let Some(ref triage) = self.triage {
@@ -198,6 +212,7 @@ impl PresetOverlay {
             base.agent.enabled = agent.enabled;
             base.agent.max_turns = agent.max_turns;
             base.agent.tool_timeout_secs = agent.tool_timeout_secs;
+            base.agent.run_compiled_code = agent.run_compiled_code;
         }
 
         if let Some(ref knowledge) = self.knowledge {
@@ -210,6 +225,33 @@ impl PresetOverlay {
             }
             if !knowledge.hook_registry.is_empty() {
                 base.knowledge.hook_registry = knowledge.hook_registry.clone();
+            }
+        }
+
+        if let Some(ref output) = self.output {
+            base.output.evidence_gate = output.evidence_gate;
+            if !output.dir.is_empty() {
+                base.output.dir = output.dir.clone();
+            }
+            if output.include_rejected {
+                base.output.include_rejected = output.include_rejected;
+            }
+        }
+
+        if let Some(ref vultriage) = self.vultriage {
+            base.vultriage.enabled = vultriage.enabled;
+            if vultriage.semantic_path {
+                base.vultriage.semantic_path = vultriage.semantic_path;
+            }
+        }
+
+        if let Some(ref pacvd) = self.pacvd {
+            base.pacvd.enabled = pacvd.enabled;
+            if pacvd.level > 0 {
+                base.pacvd.level = pacvd.level;
+            }
+            if pacvd.auto_level {
+                base.pacvd.auto_level = pacvd.auto_level;
             }
         }
     }
@@ -254,6 +296,9 @@ fn get_bundled_preset(name: &str) -> Option<&'static str> {
         "litellm" => Some(include_str!("../presets/litellm.toml")),
         "oss-python" => Some(include_str!("../presets/oss-python.toml")),
         "oss-monorepo" => Some(include_str!("../presets/oss-monorepo.toml")),
+        "go" => Some(include_str!("../presets/go.toml")),
+        "javascript" => Some(include_str!("../presets/javascript.toml")),
+        "deep-hunt" => Some(include_str!("../presets/deep-hunt.toml")),
         _ => None,
     }
 }

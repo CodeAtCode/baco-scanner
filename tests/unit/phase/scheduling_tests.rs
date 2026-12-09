@@ -11,17 +11,17 @@ fn test_parallel_phase_count() {
 
 #[test]
 fn test_sequential_phase_count() {
-    // Sequential phases: 12 (CweRouting through Reporting)
+    // Sequential phases: 13 (CweRouting through Reporting)
     let sequential_count = Scanner::scheduled_sequential_phases();
-    assert_eq!(sequential_count, 12, "Expected 12 sequential phases");
+    assert_eq!(sequential_count, 13, "Expected 13 sequential phases");
 }
 
 #[test]
 fn test_total_phase_count() {
-    // Total: 3 parallel + 12 sequential = 15
+    // Total: 3 parallel + 13 sequential = 16
     let (parallel, sequential) = Scanner::scheduled_phase_counts();
     let total = parallel + sequential;
-    assert_eq!(total, 15, "Expected 15 total phases");
+    assert_eq!(total, 16, "Expected 16 total phases");
 }
 
 #[test]
@@ -66,9 +66,9 @@ fn test_llm_static_analysis_is_parallel_phase() {
 
 #[test]
 fn test_validate_is_sequential_phase() {
-    // Validate should be in sequential phases (phase 7)
+    // Validate should be in sequential phases (phase 8)
     // Order: Indexing(0), Semgrep(1), LlmStaticAnalysis(2), CweRouting(3),
-    //        LlmDiscovery(4), LlmVerification(5), Validate(6)
+    //        ThreatModel(4), LlmDiscovery(5), LlmVerification(6), Validate(7)
     let phase_graph = PhaseGraph::new();
     let phases = phase_graph.phases();
 
@@ -76,7 +76,7 @@ fn test_validate_is_sequential_phase() {
     assert!(validate_idx.is_some(), "Validate should be in PhaseGraph");
     assert_eq!(
         validate_idx.unwrap(),
-        6,
-        "Validate should be at index 6 (7th phase)"
+        7,
+        "Validate should be at index 7 (8th phase)"
     );
 }

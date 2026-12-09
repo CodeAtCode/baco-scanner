@@ -116,6 +116,7 @@ async fn test_verification_n_findings_leq_batch_size() {
         &empty_primitives(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 
@@ -161,6 +162,7 @@ async fn test_verification_n_findings_spanning_k_batches() {
         &empty_primitives(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 
@@ -222,6 +224,7 @@ async fn test_empty_findings_zero_calls() {
         &empty_primitives(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 
@@ -251,6 +254,7 @@ async fn test_parse_failure_batch_counts_as_one_call() {
         &empty_primitives(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
 
@@ -300,6 +304,7 @@ async fn verify_batch_client_error_marks_all_needs_review() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     assert_eq!(results.len(), 2);
@@ -325,6 +330,7 @@ async fn verify_batch_missing_index_counts_positional_fallback() {
         &HashMap::new(),
         &std::env::temp_dir(),
         0,
+        None,
     )
     .await;
     assert_eq!(results.len(), 2);

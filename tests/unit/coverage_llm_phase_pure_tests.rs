@@ -519,9 +519,8 @@ fn test_parse_verification_verdict_extra_whitespace() {
 #[test]
 fn test_build_stable_discovery_prefix_empty_findings() {
     let findings: Vec<VulnerabilityFinding> = vec![];
-    let hunt_prompts: HashMap<String, String> = HashMap::new();
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix = build_stable_discovery_prefix(&findings);
 
     assert!(prefix.contains("You are a security vulnerability analyzer"));
     assert!(prefix.contains("Output valid JSON only"));
@@ -539,10 +538,12 @@ fn test_build_stable_discovery_prefix_with_hunt_prompts() {
     let mut hunt_prompts: HashMap<String, String> = HashMap::new();
     hunt_prompts.insert("discovery".to_string(), "Discovery guidance".to_string());
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix = build_stable_discovery_prefix(&findings);
 
-    assert!(prefix.contains("HUNT MODULE"));
-    assert!(prefix.contains("Discovery guidance"));
+    // Hunt guidance is per-finding now: the prefix must stay base-only regardless
+    assert!(!prefix.contains("HUNT MODULE"));
+    assert!(!prefix.contains("Discovery guidance"));
+    assert!(prefix.contains("security vulnerability analyzer"));
 }
 
 #[test]
@@ -555,10 +556,12 @@ fn test_build_stable_discovery_prefix_multiple_hunt_domains() {
     hunt_prompts.insert("domain1".to_string(), "Guidance 1".to_string());
     hunt_prompts.insert("domain2".to_string(), "Guidance 2".to_string());
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix = build_stable_discovery_prefix(&findings);
 
-    assert!(prefix.contains("domain1"));
-    assert!(prefix.contains("domain2"));
+    // Hunt domains never leak into the prefix, no matter how many are loaded
+    assert!(!prefix.contains("domain1"));
+    assert!(!prefix.contains("domain2"));
+    assert!(!prefix.contains("Guidance"));
 }
 
 #[test]
@@ -573,7 +576,7 @@ fn test_build_stable_discovery_prefix_empty_hunt_prompt_ignored() {
     let mut hunt_prompts: HashMap<String, String> = HashMap::new();
     hunt_prompts.insert("empty".to_string(), "".to_string());
 
-    let prefix = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix = build_stable_discovery_prefix(&findings);
 
     assert!(!prefix.contains("HUNT MODULE: empty"));
 }
@@ -587,10 +590,9 @@ fn test_build_stable_discovery_prefix_byte_stable() {
         Some(10),
         Severity::High,
     )];
-    let hunt_prompts: HashMap<String, String> = HashMap::new();
 
-    let prefix1 = build_stable_discovery_prefix(&findings, &hunt_prompts);
-    let prefix2 = build_stable_discovery_prefix(&findings, &hunt_prompts);
+    let prefix1 = build_stable_discovery_prefix(&findings);
+    let prefix2 = build_stable_discovery_prefix(&findings);
 
     assert_eq!(prefix1, prefix2);
 }

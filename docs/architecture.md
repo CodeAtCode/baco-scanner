@@ -11,7 +11,7 @@ BACO uses a **data-driven PhaseGraph** (`src/scanner/pipeline/orchestrator.rs`) 
 
 ## Pipeline Phases
 
-**Core Pipeline (15 phases total: 3 parallel + 12 sequential):**
+**Core Pipeline (16 phases total: 3 parallel + 13 sequential):**
 
 > **Note:** Phase order is defined by `PhaseSpec` (src/scanner/phase_spec.rs).
 > `documented_phase_count_matches_the_pipeline` fails when this table's count drifts.
@@ -22,17 +22,18 @@ BACO uses a **data-driven PhaseGraph** (`src/scanner/pipeline/orchestrator.rs`) 
 | 2 | Semgrep | Always-on | Run Semgrep static analysis |
 | 3 | LLM Static Analysis | `llm.phases.static_analysis` (API key present) | Analyze files with LLM |
 | 4 | CWE Routing | `router.enabled=true` | Route findings to specialized models (opt-in) |
-| 5 | LLM Discovery | `llm.phases.discovery` (API key present) | Enrich findings with AI context |
-| 6 | LLM Verification | `llm.phases.verification` (API key present) | Verify findings with AI |
-| 7 | Validate | `validate.enabled=false` | LLM-as-judge rationale check (CORRECT paper) |
-| 8 | Ticket Cross-Reference | `tickets.systems` non-empty | Cross-reference with ticket systems |
-| 9 | Git Analysis | Target is a git repository | Analyze Git history |
-| 10 | Cross-File Analysis | Always-on | Analyze cross-file dependencies |
-| 11 | Confidence Scoring | `scanner.performance.enable_confidence_refinement=false` | Refine confidence scores |
-| 12 | AI Aggregation | `llm.phases.aggregation` (API key present) | Aggregate findings with AI |
-| 13 | Root Cause Deduplication | `scanner.performance.enable_root_cause_dedup=false` | Deduplicate by root cause |
-| 14 | CVE Bootstrap | `scanner.performance.enable_cve_bootstrap=false` | Bootstrap CVE knowledge from dependencies |
-| 15 | Reporting | Always-on | Generate reports (JSON/HTML/SARIF) |
+| 5 | Threat Model | `threat_model.enabled=false` | Build attack-surface model from org context and detected stack |
+| 6 | LLM Discovery | `llm.phases.discovery` (API key present) | Enrich findings with AI context |
+| 7 | LLM Verification | `llm.phases.verification` (API key present) | Verify findings with AI |
+| 8 | Validate | `validate.enabled=false` | LLM-as-judge rationale check (CORRECT paper) |
+| 9 | Ticket Cross-Reference | `tickets.systems` non-empty | Cross-reference with ticket systems |
+| 10 | Git Analysis | Target is a git repository | Analyze Git history |
+| 11 | Cross-File Analysis | Always-on | Analyze cross-file dependencies |
+| 12 | Confidence Scoring | `scanner.performance.enable_confidence_refinement=false` | Refine confidence scores |
+| 13 | AI Aggregation | `llm.phases.aggregation` (API key present) | Aggregate findings with AI |
+| 14 | Root Cause Deduplication | `scanner.performance.enable_root_cause_dedup=false` | Deduplicate by root cause |
+| 15 | CVE Bootstrap | `scanner.performance.enable_cve_bootstrap=false` | Bootstrap CVE knowledge from dependencies |
+| 16 | Reporting | Always-on | Generate reports (JSON/HTML/SARIF) |
 
 ## Data Flow
 
@@ -43,35 +44,35 @@ flowchart LR
         A1[Indexing] --> A2[Semgrep] --> A3[LLM Static]
     end
 
-    subgraph Discovery["Sequential Discovery (4-6)"]
+    subgraph Discovery["Sequential Discovery (4-7)"]
         direction TB
-        B1[CWE Routing] --> B2[LLM Discovery] --> B3[LLM Verification]
+        B1[CWE Routing] --> B2[Threat Model] --> B3[LLM Discovery] --> B4[LLM Verification]
     end
 
-    subgraph Triage["Triage (7-10)"]
+    subgraph Triage["Triage (8-11)"]
         direction TB
         C1[Validate] --> C2[Ticket Cross-Ref] --> C3[Git Analysis] --> C4[Cross-File]
     end
 
-    subgraph Aggregation["Aggregation (11-12)"]
+    subgraph Aggregation["Aggregation (12-13)"]
         direction TB
         D1[Confidence] --> D2[AI Aggregation]
     end
 
-    subgraph PostProcessing["Post-Processing (13-14)"]
+    subgraph PostProcessing["Post-Processing (14-15)"]
         direction TB
         E1[Root Cause Dedup] --> E2[CVE Bootstrap]
     end
 
-    subgraph Output["Output (15)"]
+    subgraph Output["Output (16)"]
         direction TB
         F1[Reporting]
     end
 
     A3 --> B1
-    B3 --> C1
+    B4 --> C1
     C4 --> D1
-    D3 --> E1
+    D2 --> E1
     E1 --> F1
 
     classDef parallel fill:#e1f5fe

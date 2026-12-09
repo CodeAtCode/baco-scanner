@@ -131,6 +131,14 @@ fn test_resume_from_cwe_routing() {
     let tmp = tempfile::tempdir().unwrap();
     let path = make_checkpoint_path(&tmp, ScanPhase::CweRouting);
     let next = Checkpoint::resume_from(path.to_str().unwrap()).unwrap();
+    assert_eq!(next, ScanPhase::ThreatModel);
+}
+
+#[test]
+fn test_resume_from_threat_model() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = make_checkpoint_path(&tmp, ScanPhase::ThreatModel);
+    let next = Checkpoint::resume_from(path.to_str().unwrap()).unwrap();
     assert_eq!(next, ScanPhase::LlmDiscovery);
 }
 
@@ -163,7 +171,8 @@ fn test_resume_full_sequential_chain() {
     let phases = vec![
         (ScanPhase::Semgrep, ScanPhase::LlmStaticAnalysis),
         (ScanPhase::LlmStaticAnalysis, ScanPhase::CweRouting),
-        (ScanPhase::CweRouting, ScanPhase::LlmDiscovery),
+        (ScanPhase::CweRouting, ScanPhase::ThreatModel),
+        (ScanPhase::ThreatModel, ScanPhase::LlmDiscovery),
         (ScanPhase::LlmDiscovery, ScanPhase::LlmVerification),
         (ScanPhase::LlmVerification, ScanPhase::Validate),
         (ScanPhase::Validate, ScanPhase::TicketCrossRef),

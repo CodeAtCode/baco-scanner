@@ -7,11 +7,26 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
+/// Threat model output from the threat-model stage.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ThreatModel {
+    /// Trust boundaries in the system
+    pub trust_boundaries: Vec<String>,
+    /// Entry points (APIs, network sockets, file paths)
+    pub entry_points: Vec<String>,
+    /// High-value assets to protect
+    pub high_value_assets: Vec<String>,
+    /// Attacker profile description
+    pub attacker_profile: String,
+}
+
 /// Persisted analysis state shared across phases.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AnalysisContext {
     pub invariants: Vec<String>,
     pub findings_so_far: Vec<String>,
+    pub threat_model: Option<ThreatModel>,
 }
 
 impl AnalysisContext {

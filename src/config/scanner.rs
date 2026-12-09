@@ -1,3 +1,4 @@
+use crate::config::phases::ThreatModelConfig;
 use crate::config::{default_four, default_max_file_size_kb};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -24,6 +25,10 @@ pub struct ScannerSettings {
     /// out before reporting. Default: None.
     #[serde(default)]
     pub suppressions_file: Option<String>,
+    /// Threat model stage (Hyenas-inspired): runs LLM before discovery
+    /// to build threat model from org context and detected stack.
+    #[serde(default)]
+    pub threat_model: ThreatModelConfig,
 }
 
 impl Default for ScannerSettings {
@@ -35,6 +40,7 @@ impl Default for ScannerSettings {
             performance: PerformanceSettings::default(),
             incremental_scan: false,
             suppressions_file: None,
+            threat_model: ThreatModelConfig::default(),
         }
     }
 }

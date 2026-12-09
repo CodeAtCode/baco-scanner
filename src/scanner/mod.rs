@@ -84,12 +84,12 @@ impl Scanner {
 
     /// Return the number of parallel phases (for testing)
     pub fn scheduled_parallel_phases() -> usize {
-        3 // Indexing, Semgrep, LlmStaticAnalysis
+        crate::scanner::phase_spec::PhaseSpec::parallel().len()
     }
 
     /// Return the number of sequential phases (for testing)
     pub fn scheduled_sequential_phases() -> usize {
-        12 // All sequential phases
+        crate::scanner::phase_spec::PhaseSpec::sequential().len()
     }
 
     /// Return parallel and sequential phase counts (for testing)
