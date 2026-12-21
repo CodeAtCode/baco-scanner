@@ -4,8 +4,8 @@ Find real vulnerabilities. Suppress false positives. Ship fixes with evidence.
 
 BACO is a SAST scanner that combines semgrep pattern matching, LLM-powered
 verification, and cross-file analysis to surface vulnerabilities that matter —
-and filter out the noise that buries them. It runs 23 analysis phases
-(4 parallel, 19 sequential), checkpoints after each, and produces
+and filter out the noise that buries them. It runs 16 analysis phases
+(3 parallel, 13 sequential), checkpoints after each, and produces
 machine-readable and human-readable reports.
 
 Grounded in 19 research integrations from the

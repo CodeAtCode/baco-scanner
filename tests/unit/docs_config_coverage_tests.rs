@@ -103,7 +103,7 @@ fn documented_phase_count_matches_the_pipeline() {
     let root = repo_root();
     let total = baco::scanner::phase_spec::PhaseSpec::total();
 
-    let mut files = vec![root.join("README.md")];
+    let mut files = vec![root.join("README.md"), root.join("CONTRIBUTING.md")];
     let docs = root.join("docs");
     for entry in fs::read_dir(&docs).expect("docs directory must exist") {
         let path = entry.expect("readable docs entry").path();
@@ -140,21 +140,34 @@ fn documented_phase_count_matches_the_pipeline() {
     );
 }
 
-/// The phase counts a line claims, from `<n>-phase` and `<n> phases`.
+/// The phase counts a line claims, from `<n>-phase` and `<n> phases`, also with
+/// one word in between (`<n> analysis phases`). "parallel" and "sequential" name a
+/// subset of the pipeline, so `3 parallel phases` is not a claim about the total.
 fn phase_count_claims(line: &str) -> Vec<usize> {
     let mut found = Vec::new();
 
     for marker in ["-phase", " phases"] {
         for (idx, _) in line.match_indices(marker) {
-            let digits: String = line[..idx]
-                .chars()
-                .rev()
-                .take_while(|c| c.is_ascii_digit())
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            if let Ok(n) = digits.parse::<usize>() {
+            let before = &line[..idx];
+            let mut number = trailing_digits(before);
+            if number.is_empty() {
+                // `<n> <word> phases`: step over one word and the space before it
+                let word: String = before
+                    .chars()
+                    .rev()
+                    .take_while(|c| c.is_ascii_alphabetic())
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                if !word.is_empty() && word != "parallel" && word != "sequential" {
+                    let rest = &before[..before.len() - word.len()];
+                    if let Some(rest) = rest.strip_suffix(' ') {
+                        number = trailing_digits(rest);
+                    }
+                }
+            }
+            if let Ok(n) = number.parse::<usize>() {
                 found.push(n);
             }
         }
@@ -174,6 +187,49 @@ fn phase_count_claims(line: &str) -> Vec<usize> {
     }
 
     found
+}
+
+/// The digits at the end of `text`, or an empty string.
+fn trailing_digits(text: &str) -> String {
+    text.chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect()
+}
+
+#[test]
+fn phase_count_claims_reads_one_word_between_number_and_phases() {
+    assert_eq!(phase_count_claims("It runs 23 analysis phases"), vec![23]);
+    assert_eq!(phase_count_claims("a 16-phase core"), vec![16]);
+    assert_eq!(phase_count_claims("all 16 phases"), vec![16]);
+    assert!(phase_count_claims("3 parallel phases").is_empty());
+    assert!(phase_count_claims("13 sequential phases").is_empty());
+    assert!(phase_count_claims("the scanner phases").is_empty());
+}
+
+/// The MSRV in CONTRIBUTING.md must be the `rust-version` in Cargo.toml.
+#[test]
+fn contributing_msrv_matches_cargo_rust_version() {
+    let root = repo_root();
+    let cargo = fs::read_to_string(root.join("Cargo.toml")).expect("Cargo.toml readable");
+    let manifest: toml::Value = toml::from_str(&cargo).expect("Cargo.toml parses");
+    let msrv = manifest["package"]["rust-version"]
+        .as_str()
+        .expect("Cargo.toml sets package.rust-version");
+
+    let contributing =
+        fs::read_to_string(root.join("CONTRIBUTING.md")).expect("CONTRIBUTING.md readable");
+    let line = contributing
+        .lines()
+        .find(|line| line.contains("MSRV"))
+        .expect("CONTRIBUTING.md states an MSRV");
+    assert!(
+        line.contains(&format!("Rust {msrv}+")) && line.contains(&format!("after Rust {msrv}.")),
+        "CONTRIBUTING.md MSRV line does not match rust-version {msrv}: {line}"
+    );
 }
 
 /// Collect every `.rs` file under `dir`, recursively.
