@@ -122,3 +122,59 @@ fn test_parse_semgrep_multi_hit_id_consistency() {
     assert_eq!(sorted1[0].id, sorted2[0].id);
     assert_eq!(sorted1[1].id, sorted2[1].id);
 }
+
+/// Two hits on one line in two files: `eval(a) + eval(b)` in one.py and two.py.
+const SAME_LINE_HITS_IN_TWO_FILES: &str = r#"{
+    "results": [
+        {"check_id": "py.eval", "path": "one.py", "start": {"line": 2, "col": 12}, "end": {"line": 2}, "extra": {"message": "eval"}},
+        {"check_id": "py.eval", "path": "one.py", "start": {"line": 2, "col": 22}, "end": {"line": 2}, "extra": {"message": "eval"}},
+        {"check_id": "py.eval", "path": "two.py", "start": {"line": 2, "col": 12}, "end": {"line": 2}, "extra": {"message": "eval"}},
+        {"check_id": "py.eval", "path": "two.py", "start": {"line": 2, "col": 22}, "end": {"line": 2}, "extra": {"message": "eval"}}
+    ]
+}"#;
+
+fn same_line_findings() -> Vec<baco::findings::VulnerabilityFinding> {
+    SemgrepRunner::new(vec![], vec![])
+        .parse_json_output(SAME_LINE_HITS_IN_TWO_FILES.as_bytes())
+        .unwrap()
+}
+
+#[test]
+fn same_line_hits_get_an_id_per_location() {
+    let findings = same_line_findings();
+    assert_eq!(findings.len(), 2);
+    assert_ne!(findings[0].id, findings[1].id);
+
+    // The id stays the same between scans
+    for finding in same_line_findings() {
+        assert!(findings.iter().any(|f| f.id == finding.id));
+    }
+}
+
+/// Root cause deduplication looks findings up by id, so a shared id made it
+/// report the first file twice and lose the second one.
+#[tokio::test]
+async fn root_cause_dedup_keeps_same_line_hits_of_every_file() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let config = baco::config::ScannerConfig::default();
+    let scanner = baco::scanner::Scanner::new(config.clone(), dir.path().to_path_buf(), false);
+    let (kept, _, _) = baco::scanner::phases::run_phase(
+        &scanner,
+        baco::scanner::phases::PhaseConfig {
+            phase: &baco::scanner::checkpoint::ScanPhase::RootCauseDedup,
+            findings: same_line_findings(),
+            pb: &indicatif::ProgressBar::hidden(),
+            analyzed_files: &[],
+            metrics_tracker: &baco::llm::metrics::LlmMetricsTracker::new(),
+            target_path: dir.path(),
+            config: &config,
+            project_stack: &None,
+        },
+    )
+    .await
+    .unwrap();
+
+    let mut files: Vec<&str> = kept.iter().map(|f| f.file_path.as_str()).collect();
+    files.sort_unstable();
+    assert_eq!(files, ["one.py", "two.py"]);
+}
