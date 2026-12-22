@@ -892,3 +892,28 @@ fn test_multiple_dropped_findings_emit_multiple_warn_logs() {
     assert_eq!(findings[0].title, "valid.rule");
     // Three warn! logs are emitted (one for each dropped finding)
 }
+
+/// Semgrep passes rule metadata through as written, so `cwe` can be one string
+/// (`cwe: "CWE-95: ..."`) as well as a list.
+#[test]
+fn cwe_metadata_can_be_a_string_or_a_list() {
+    let cwe_of = |metadata: &str| {
+        let json = format!(
+            r#"{{"results": [{{"check_id": "py.eval", "path": "a.py", "start": {{"line": 1}}, "extra": {{"message": "m", "metadata": {metadata}}}}}]}}"#
+        );
+        baco::semgrep::parser::parse_json_output(json.as_bytes(), &[], &[]).unwrap()[0]
+            .cwe_id
+            .clone()
+    };
+
+    assert_eq!(
+        cwe_of(r#"{"cwe": "CWE-95: Eval Injection"}"#).as_deref(),
+        Some("CWE-95: Eval Injection")
+    );
+    assert_eq!(
+        cwe_of(r#"{"cwe": ["CWE-79", "CWE-80"]}"#).as_deref(),
+        Some("CWE-79")
+    );
+    assert_eq!(cwe_of(r#"{"cwe": []}"#), None);
+    assert_eq!(cwe_of("{}"), None);
+}
