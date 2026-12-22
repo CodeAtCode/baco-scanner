@@ -52,8 +52,8 @@ incremental_scan = false
 # reason = "destination size clamped by preceding malloc"
 #
 # Matching rules:
-# - file_path: suffix match (finding path must end with this value)
-# - cwe_id: prefix match (finding CWE must start with this value)
+# - file_path: suffix match on whole path components (db.rs does not match mydb.rs)
+# - cwe_id: prefix match on the whole number (CWE-79 does not match CWE-798)
 # - line: optional; ±5 line tolerance when set
 # - reason: required; shown in suppression logs
 # suppressions_file = "suppressions.toml"

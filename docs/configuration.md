@@ -152,8 +152,8 @@ suppressions_file = "suppressions.toml"
 ```
 
 **Matching rules:**
-- `file_path`: suffix match (finding path must end with this value)
-- `cwe_id`: prefix match (finding CWE must start with this value)
+- `file_path`: suffix match on whole path components (`db.rs` matches `src/db.rs`, not `src/mydb.rs`)
+- `cwe_id`: prefix match on the whole number (`CWE-79` matches `CWE-79: Cross-site Scripting`, not `CWE-798`)
 - `line`: optional; when set, finding line must be within ±5 lines
 - `reason`: required; shown in suppression logs
 

@@ -105,23 +105,44 @@ pub fn load(path: &Path) -> Result<Vec<SuppressionEntry>, String> {
     Ok(entries)
 }
 
+/// Suffix match on whole path components.
+fn path_suffix_matches(path: &str, suffix: &str) -> bool {
+    match path.strip_suffix(suffix) {
+        Some(rest) => {
+            rest.is_empty() || suffix.starts_with(['/', '\\']) || rest.ends_with(['/', '\\'])
+        }
+        None => false,
+    }
+}
+
+/// Prefix match that does not split a CWE number.
+fn cwe_prefix_matches(cwe: &str, prefix: &str) -> bool {
+    match cwe.strip_prefix(prefix) {
+        Some(rest) => {
+            !(prefix.ends_with(|c: char| c.is_ascii_digit())
+                && rest.starts_with(|c: char| c.is_ascii_digit()))
+        }
+        None => false,
+    }
+}
+
 /// Check if a suppression entry matches a finding.
 ///
 /// Returns true when:
-/// - finding.file_path.ends_with(&entry.file_path)
-/// - finding.cwe_id.starts_with(&entry.cwe_id)
+/// - finding.file_path ends with entry.file_path, starting at a path component
+///   (`db.rs` matches `src/db.rs`, not `src/mydb.rs`)
+/// - finding.cwe_id starts with entry.cwe_id, without cutting a number short
+///   (`CWE-79` matches `CWE-79: XSS`, not `CWE-798`)
 /// - entry.line is None, OR finding.line_number is Some(l) with (l as i64 - entry.line as i64).abs() <= 5
 ///
 /// A finding with line_number None never matches a line-constrained entry.
 pub fn matches(entry: &SuppressionEntry, finding: &VulnerabilityFinding) -> bool {
-    // Path suffix match
-    if !finding.file_path.ends_with(&entry.file_path) {
+    if !path_suffix_matches(&finding.file_path, &entry.file_path) {
         return false;
     }
 
-    // CWE prefix match
     let finding_cwe = finding.cwe_id.as_deref().unwrap_or("");
-    if !finding_cwe.starts_with(&entry.cwe_id) {
+    if !cwe_prefix_matches(finding_cwe, &entry.cwe_id) {
         return false;
     }
 

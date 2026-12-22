@@ -519,3 +519,53 @@ model = "test"
     // Cleanup
     let _ = fs::remove_file(&config_path);
 }
+
+fn entry(file_path: &str, cwe_id: &str) -> SuppressionEntry {
+    SuppressionEntry {
+        file_path: file_path.to_string(),
+        cwe_id: cwe_id.to_string(),
+        line: None,
+        reason: "test".to_string(),
+    }
+}
+
+#[test]
+fn test_matches_cwe_number_is_not_cut_short() {
+    // CWE-79 (XSS) must not hide CWE-798 (hard-coded credentials)
+    let xss = entry("src/app.py", "CWE-79");
+    for cwe in ["CWE-798", "CWE-798: Use of Hard-coded Credentials"] {
+        let finding = make_finding("src/app.py", Some(10), Some(cwe));
+        assert!(!suppressions::matches(&xss, &finding), "{cwe} was hidden");
+    }
+    for cwe in ["CWE-79", "CWE-79: Cross-site Scripting", "CWE-79 (XSS)"] {
+        let finding = make_finding("src/app.py", Some(10), Some(cwe));
+        assert!(suppressions::matches(&xss, &finding), "{cwe} was kept");
+    }
+
+    // An entry that does not end in a number stays a plain prefix
+    let any = entry("src/app.py", "CWE-");
+    let finding = make_finding("src/app.py", Some(10), Some("CWE-798"));
+    assert!(suppressions::matches(&any, &finding));
+}
+
+#[test]
+fn test_matches_path_suffix_starts_at_a_component() {
+    let db = entry("db.rs", "CWE-89");
+    for path in ["src/mydb.rs", "mydb.rs"] {
+        let finding = make_finding(path, Some(10), Some("CWE-89"));
+        assert!(!suppressions::matches(&db, &finding), "{path} was hidden");
+    }
+    for path in ["db.rs", "src/db.rs", "/repo/src/db.rs"] {
+        let finding = make_finding(path, Some(10), Some("CWE-89"));
+        assert!(suppressions::matches(&db, &finding), "{path} was kept");
+    }
+
+    let nested = entry("src/db.rs", "CWE-89");
+    let finding = make_finding("lib/other_src/db.rs", Some(10), Some("CWE-89"));
+    assert!(!suppressions::matches(&nested, &finding));
+
+    // A leading slash already marks the start of a component
+    let anchored = entry("/src/db.rs", "CWE-89");
+    let finding = make_finding("/repo/src/db.rs", Some(10), Some("CWE-89"));
+    assert!(suppressions::matches(&anchored, &finding));
+}
