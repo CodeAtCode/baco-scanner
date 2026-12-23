@@ -107,7 +107,7 @@ fn test_apply_evidence_gate_disabled_returns_all() {
         output: baco::config::OutputConfig {
             dir: "/tmp".to_string(),
             evidence_gate: false,
-            include_rejected: false,
+            include_rejected: None,
         },
         ..Default::default()
     };
@@ -131,7 +131,7 @@ fn test_apply_evidence_gate_enabled_filters_unverified() {
         output: baco::config::OutputConfig {
             dir: "/tmp".to_string(),
             evidence_gate: true,
-            include_rejected: false,
+            include_rejected: None,
         },
         ..Default::default()
     };
@@ -163,7 +163,7 @@ fn test_apply_evidence_gate_keeps_verified_and_supported() {
         output: baco::config::OutputConfig {
             dir: "/tmp".to_string(),
             evidence_gate: true,
-            include_rejected: false,
+            include_rejected: None,
         },
         ..Default::default()
     };
@@ -188,7 +188,7 @@ fn test_apply_evidence_gate_removes_all_unverified() {
         output: baco::config::OutputConfig {
             dir: "/tmp".to_string(),
             evidence_gate: true,
-            include_rejected: false,
+            include_rejected: None,
         },
         ..Default::default()
     };

@@ -1,10 +1,12 @@
 //! Unit tests for baco
 //!
 //! These tests focus on isolated functionality without external dependencies.
+
 pub mod cli;
 pub mod common;
 mod context;
 pub mod corpus_tests;
+
 pub mod hook_registry_tests;
 mod prompt;
 mod report;
@@ -93,35 +95,31 @@ pub use fixtures::*;
 mod agent;
 mod analysis_context_tests;
 mod batch_llm_phases_tests;
-mod bm25_search;
-mod budget_chunk_tests;
+mod bm25_search_tests;
 mod budget_tests;
 mod chain_analysis_tests;
 mod checkpoint_resume_tests;
-mod checkpoint_tests;
 mod chunked_analysis_tests;
 mod citation_verification_tests;
 mod confidence_aggregation_tests;
-mod confidence_normalization;
-mod confidence_normalization_update_tests;
+mod confidence_normalization_tests;
 mod confidence_refinement;
-mod config;
+mod config_tests;
 mod coverage_eval_helpers_tests;
 mod coverage_gate_script_tests;
 mod coverage_llm_phase_pure_tests;
+mod tree_sitter_chunking_tests;
 
 mod coverage_small_modules_tests;
 mod coverage_static_orchestrator_tests;
 
-mod cross_file_analysis;
-mod cve_bootstrap_mutants;
+mod cross_file_analysis_tests;
+mod cve_bootstrap_mutants_tests;
 mod cve_bootstrap_php_tests;
 mod cve_bootstrap_tests;
 mod cve_client_network_tests;
 mod cve_client_tests;
 mod cve_misc_tests;
-mod cwe_router;
-mod cwe_routing_phase_tests;
 mod cwe_routing_tests;
 mod diff_analysis_edge_tests;
 mod diff_analysis_git2_tests;
@@ -132,6 +130,7 @@ mod docs_config_coverage_tests;
 mod docs_numbers_tests;
 mod doctor_tests;
 mod dry_run_tests;
+mod enrichment_cache_tests;
 mod error_taxonomy_edge_tests;
 mod error_taxonomy_tests;
 mod eval_tests;
@@ -142,15 +141,14 @@ mod file_hash_tests;
 mod findings_id_tests;
 mod findings_tests;
 mod fixtures;
+mod fixtures_self_tests;
 
 mod git_analysis;
 mod glob_exclude_tests;
-mod global_fp;
+mod global_fp_tests;
 mod historical_patterns_tests;
-mod html_finding_renderer_tests;
 mod incremental_scan_tests;
 mod indexer_tests;
-mod indexer_tests_new;
 mod init_tests;
 mod llm;
 pub mod llm_analysis_chunking_tests;
@@ -171,7 +169,7 @@ mod project_type;
 mod prompt_test_fixtures;
 mod rate_limiter_tests;
 mod rejected_findings_tests;
-mod report_fixtures;
+mod report_fixtures_tests;
 mod retrieval_bm25_tests;
 mod retrieval_mod_tests;
 mod retrieval_tests;
@@ -184,16 +182,16 @@ mod scan_health_symptom_tests;
 mod scan_health_tests;
 mod scanner;
 mod semgrep;
-mod semgrep_ruleset_cpe_tests;
+
 mod severity_order_tests;
 mod specifications_config_tests;
-mod statement_range;
+mod statement_range_tests;
 mod static_analysis_prompt_tests;
 mod structural_dedup_tests;
 mod ticket_auth_tests;
 mod ticket_git_cross_tests;
-mod tickets;
-mod tickets_coverage;
+mod tickets_coverage_tests;
+mod tickets_tests;
 mod tools_tests;
 mod triage_rag_tests;
 mod triage_tests;
@@ -206,7 +204,7 @@ mod validation_tests;
 mod verification;
 mod verification_batch_index_tests;
 mod verification_blind_cap_tests;
-mod verification_bug_fixes_tests;
+mod verification_gate_regression_tests;
 mod verification_gate_tests;
 mod verification_primitive_refutation_tests;
 mod verification_verdict_tests;
@@ -219,9 +217,8 @@ mod prompt_absent_value_tests;
 mod severity_label_tests;
 mod skipped_phase_names_tests;
 
+mod noop_read_tests;
 mod path_match_tests;
-
-mod task1_noop_read_test;
 mod verification_batch_guard_tests;
 mod verification_prompt_guard_tests;
 
@@ -229,7 +226,7 @@ mod strip_between_markers_tests;
 mod suppressions_tests;
 mod upgrade_absence_confirmed_tests;
 mod upgrade_absence_read_error_tests;
-mod verification_tools_test;
+mod verification_tools_tests;
 
 // max_file_size_kb range validation regression tests
 mod atomic_write_tests;
@@ -244,12 +241,12 @@ mod shipped_config_tests;
 mod test_hygiene_tests;
 
 // Bug verification tests for checkpoint resume state persistence
-mod checkpoint_resume_state_bug_tests;
+mod checkpoint_resume_state_regression_tests;
 
 // Threat model tests
 mod threat_model_tests;
 // Bug verification tests for run_store timestamp resolution
-mod run_store_timestamp_bug_tests;
+mod run_store_timestamp_regression_tests;
 // Verification test for file hash store persistence (VERIFY-ONLY)
 mod file_hash_store_persistence_verification_tests;
 // Verification test for scan health phase recording (VERIFY-ONLY)

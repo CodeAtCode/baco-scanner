@@ -129,6 +129,7 @@ async fn test_execute_tool_calls_single_tool() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -170,6 +171,7 @@ async fn test_execute_tool_calls_file_write_path_capture() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -210,6 +212,7 @@ async fn test_execute_tool_calls_test_compile_path_capture() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -248,6 +251,7 @@ async fn test_execute_tool_calls_unknown_tool() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -287,6 +291,7 @@ async fn test_execute_tool_calls_tool_error() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -335,6 +340,7 @@ async fn test_execute_tool_calls_multiple_tools() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -384,6 +390,7 @@ async fn test_execute_tool_calls_duplicate_tool_calls() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -418,6 +425,7 @@ async fn test_execute_tool_calls_empty_tool_calls() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 

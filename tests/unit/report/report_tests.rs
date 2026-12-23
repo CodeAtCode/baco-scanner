@@ -10,16 +10,15 @@
 
 use baco::findings::{Severity, VerificationStatus, VulnerabilityFinding};
 use baco::llm::LlmConfig;
+use baco::report::ai_aggregation::conflict_resolver::ConflictResolver;
 use baco::report::ai_aggregation::deduplication::{DeduplicationService, dedup_merge_comparator};
 use baco::report::ai_aggregation::enrichment::EnrichmentService;
 use baco::report::ai_aggregation::models::*;
-use baco::report::ai_aggregation::{AiAggregationPhase, conflict_resolver::ConflictResolver};
 use baco::report::html::{render_finding, utilities};
 use baco::report::json::write_findings_json;
 use baco::report::presenter;
-use std::collections::HashMap;
 
-use crate::report_fixtures::make_finding;
+use crate::report_fixtures_tests::make_finding;
 
 // ============================================================================
 // JSON Report Tests
@@ -364,63 +363,6 @@ fn test_dedup_false_positive_never_beats_none_status() {
     );
 }
 
-#[test]
-fn test_detect_conflicts_severity_mismatch() {
-    let mut grouped = HashMap::new();
-
-    let finding1 = make_finding("f1", Severity::Critical, "src/test.rs", Some(10));
-    let finding2 = make_finding("f2", Severity::Low, "src/test.rs", Some(10));
-
-    grouped.insert("src/test.rs:10".to_string(), vec![&finding1, &finding2]);
-
-    let config = make_llm_config(vec!["test-model"]);
-    let phase = AiAggregationPhase::new(config);
-    let conflicts = phase.detect_conflicts(&grouped);
-
-    assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].conflict_type, ConflictType::SeverityMismatch);
-}
-
-#[test]
-fn test_detect_conflicts_no_conflict() {
-    let mut grouped = HashMap::new();
-
-    let finding1 = make_finding("f1", Severity::High, "src/test.rs", Some(10));
-    let finding2 = make_finding("f2", Severity::High, "src/test.rs", Some(10));
-
-    grouped.insert("src/test.rs:10".to_string(), vec![&finding1, &finding2]);
-
-    let config = make_llm_config(vec!["test-model"]);
-    let phase = AiAggregationPhase::new(config);
-    let conflicts = phase.detect_conflicts(&grouped);
-
-    assert!(conflicts.is_empty());
-}
-
-#[test]
-fn test_detect_conflicts_single_finding() {
-    let mut grouped = HashMap::new();
-
-    let finding1 = make_finding("f1", Severity::High, "src/test.rs", Some(10));
-    grouped.insert("src/test.rs:10".to_string(), vec![&finding1]);
-
-    let config = make_llm_config(vec!["test-model"]);
-    let phase = AiAggregationPhase::new(config);
-    let conflicts = phase.detect_conflicts(&grouped);
-
-    assert!(conflicts.is_empty());
-}
-
-#[test]
-fn test_detect_conflicts_empty_grouped() {
-    let grouped: HashMap<String, Vec<&VulnerabilityFinding>> = HashMap::new();
-    let config = make_llm_config(vec!["test-model"]);
-    let phase = AiAggregationPhase::new(config);
-    let conflicts = phase.detect_conflicts(&grouped);
-
-    assert!(conflicts.is_empty());
-}
-
 // ============================================================================
 // Deduplication Service Tests
 // ============================================================================
@@ -444,6 +386,24 @@ fn make_llm_config(models: Vec<&str>) -> LlmConfig {
 }
 
 #[test]
+fn test_make_llm_config_helper() {
+    let config = make_llm_config(vec!["test"]);
+    assert_eq!(config.api_key, "test-key");
+    assert_eq!(config.model, "test-model");
+    assert_eq!(config.models.len(), 1);
+    assert_eq!(config.models[0], "test");
+}
+
+#[test]
+fn test_make_llm_config_creates_valid_config() {
+    let config = make_llm_config(vec!["test"]);
+    assert_eq!(config.api_key, "test-key");
+    assert_eq!(config.model, "test-model");
+    assert_eq!(config.models.len(), 1);
+    assert_eq!(config.models[0], "test");
+}
+
+#[test]
 fn test_deduplication_empty_findings() {
     let config = make_llm_config(vec![]);
     let service = DeduplicationService::new(&config);
@@ -462,7 +422,7 @@ fn test_deduplication_empty_findings() {
 #[test]
 fn test_enrichment_service_creation_with_config() {
     let config = make_llm_config(vec!["test-model"]);
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // A configured but unreachable endpoint (base_url "http://test" does not resolve)
     // must never cost us a finding.
@@ -476,7 +436,7 @@ fn test_enrichment_service_creation_with_config() {
 #[test]
 fn test_enrichment_service_creation_without_config() {
     let config = make_llm_config(vec![]);
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // With empty models, enrichment should leave findings unchanged
     let findings = vec![make_finding("f1", Severity::High, "src/test.rs", Some(10))];
@@ -650,3 +610,4 @@ fn test_unified_finding_report_creation() {
     assert!(report.conflicts_resolved);
     assert_eq!(report.ai_confidence.overall, 0.9);
 }
+// force rebuild

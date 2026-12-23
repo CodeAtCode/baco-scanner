@@ -1,7 +1,7 @@
 //! Unit tests for LLM module
 //! Contains tests for AtomicModelSelector round-robin functionality and LlmClient
 
-mod analysis_extra_tests;
+mod analysis_edge_case_tests;
 mod analysis_helpers_tests;
 mod ast_anchor_languages_tests;
 mod ast_line_anchor_tests;
@@ -12,7 +12,7 @@ pub mod client_tests;
 mod core_edge_tests;
 pub mod llm_analysis_tests;
 pub mod llm_tests;
-mod metrics_legacy_tests;
+mod metrics_compat_tests;
 mod metrics_tests;
 pub mod mod_config_tests;
 pub mod model_selector_tests;

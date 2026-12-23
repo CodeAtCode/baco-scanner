@@ -4,11 +4,11 @@ Find real vulnerabilities. Suppress false positives. Ship fixes with evidence.
 
 BACO is a SAST scanner that combines semgrep pattern matching, LLM-powered
 verification, and cross-file analysis to surface vulnerabilities that matter —
-and filter out the noise that buries them. It runs 23 analysis phases
-(4 parallel, 19 sequential), checkpoints after each, and produces
+and filter out the noise that buries them. It runs 16 analysis phases
+(3 parallel, 13 sequential), checkpoints after each, and produces
 machine-readable and human-readable reports.
 
-Grounded in 19 research integrations from the
+Grounded in 20 research integrations from the
 [Awesome-LLMs-for-Vulnerability-Detection](https://github.com/huhusmang/Awesome-LLMs-for-Vulnerability-Detection) survey.
 
 [![CI](https://github.com/CodeAtCode/baco-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeAtCode/baco-scanner/actions/workflows/ci.yml)
@@ -104,7 +104,7 @@ See [Supported Languages](docs/languages.md) for the full matrix.
 
 ## Research Foundation
 
-BACO integrates 19 research techniques from the
+BACO integrates 20 research techniques from the
 [Awesome-LLMs-for-Vulnerability-Detection](https://github.com/huhusmang/Awesome-LLMs-for-Vulnerability-Detection)
 survey. Integrations span agentic workflows, context enhancement, rule
 synthesis, MoE routing, and confidence calibration.
@@ -118,7 +118,7 @@ and [Paper Survey](docs/llm-vuln-detection-papers-survey.md) for the full 36-pap
 - [Configuration](docs/configuration.md) — all config options, LLM setup, phase flags
 - [CLI Reference](docs/cli-reference.md) — all subcommands and options
 - [Supported Languages](docs/languages.md) — language coverage matrix
-- [Research Integration](docs/research-integration.md) — 19 integrated papers with techniques and results
+- [Research Integration](docs/research-integration.md) — 20 integrated papers with techniques and results
 - [Paper Survey](docs/llm-vuln-detection-papers-survey.md) — full 36-paper survey
 - [Operator Tuning](docs/operator-tuning.md) — performance flags and scenario-based tuning
 - [Output Interpretation](docs/output-interpretation.md) — reading findings, confidence, triage verdicts

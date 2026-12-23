@@ -16,6 +16,7 @@ use crate::scanner::phases::PhaseConfig;
 use crate::scanner::progress::progress_position;
 use crate::scanner_types::project::ProjectStack;
 use crate::semgrep::parser::extract_code_snippet;
+use rand;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -940,6 +941,12 @@ pub async fn verify_findings_batched<C: LlmChatClient>(
                             break;
                         }
                         // Execute tool calls, append results to messages
+                        let nonce = format!(
+                            "batch-{}:{}:{}",
+                            chrono::Utc::now().format("%Y%m%d"),
+                            chrono::Utc::now().format("%H%M%S"),
+                            rand::random::<u32>()
+                        );
                         let (_, _, _, updated_messages, _) = execute_tool_calls(
                             &tool_registry,
                             &sandbox,
@@ -950,6 +957,7 @@ pub async fn verify_findings_batched<C: LlmChatClient>(
                             turn,
                             max_turns,
                             "verification",
+                            Some(nonce),
                         )
                         .await;
                         messages = updated_messages;

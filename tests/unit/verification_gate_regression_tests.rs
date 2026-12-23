@@ -1,6 +1,6 @@
-//! Regression tests for verification phase Bug H and Bug I fixes.
-//!
-//! Bug H: Persist seven-question gate answers on the finding.
+//! Regression tests for the verification gate: persisting seven-question
+//! gate answers on the finding, and preserving a pre-existing Confirmed status
+//! on agent error.
 //! Bug I: Preserve a pre-existing Confirmed status on agent error.
 //!
 //! Each test must fail when its fix is reverted and pass when the fix is applied.

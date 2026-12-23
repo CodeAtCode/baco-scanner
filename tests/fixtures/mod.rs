@@ -44,7 +44,7 @@ pub fn create_test_config() -> ScannerConfig {
         output: OutputConfig {
             dir: "/tmp/baco-test-output".to_string(),
             evidence_gate: false,
-            include_rejected: false,
+            include_rejected: None,
         },
         scanner: ScannerSettings {
             max_file_size_kb: 1024,

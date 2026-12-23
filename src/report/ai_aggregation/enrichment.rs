@@ -8,6 +8,7 @@ use serde::Deserialize;
 /// Enrichment service for adding LLM-generated descriptions and recommendations
 pub struct EnrichmentService {
     llm_client: Option<LlmClient>,
+    enrichment_cache: Option<crate::enrichment_cache::EnrichmentCache>,
 }
 
 /// Batch enrichment item (index + description + recommendation)
@@ -109,6 +110,7 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
     client: &C,
     findings: &[VulnerabilityFinding],
     batch_size: usize,
+    mut enrichment_cache: Option<&mut crate::enrichment_cache::EnrichmentCache>,
 ) -> Vec<VulnerabilityFinding> {
     if batch_size <= 1 || findings.is_empty() {
         // Signal fallback needed
@@ -124,6 +126,40 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
         let batch_end = (batch_start + batch_size).min(findings.len());
         let batch = &findings[batch_start..batch_end];
 
+        // Check cache for each finding in the batch
+        let mut cache_misses = 0;
+        let mut enriched_results = vec![(None, None); batch.len()];
+
+        // Check cache for each finding in the batch
+        for (i, finding) in batch.iter().enumerate() {
+            let cache_key = crate::enrichment_cache::create_key(
+                &finding.file_path,
+                &format!("{}:{}", finding.line_number.unwrap_or(0), finding.id),
+                "enrichment_v1",
+            );
+
+            if let Some(ref mut cache) = enrichment_cache {
+                if cache.contains_key(&cache_key) {
+                    if let Some(entry) = cache.get(&cache_key) {
+                        tracing::debug!("Enrichment cache hit for finding {:?}", finding.id);
+                        enriched_results[i] = (Some(entry.content.clone()), None);
+                        continue;
+                    }
+                }
+            }
+            cache_misses += 1;
+        }
+
+        // Only call LLM if there are misses
+        if cache_misses == 0 {
+            tracing::debug!(
+                "All {} findings in batch hit cache, skipping LLM call",
+                batch.len()
+            );
+            enriched_results.extend(vec![(None, None); findings.len() - batch_start]);
+            continue;
+        }
+
         let prompt_text = build_batch_enrichment_prompt(batch);
         let messages = vec![ChatMessage {
             role: "user".to_string(),
@@ -138,16 +174,31 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
                     let mut enriched = finding.clone();
                     let (desc, rec) = &results[i];
 
-                    let llm_failed = desc.is_none() && rec.is_none();
+                    // Store result in cache for future lookups
+                    if let Some(ref mut cache) = enrichment_cache {
+                        let cache_key = crate::enrichment_cache::create_key(
+                            &finding.file_path,
+                            &format!("{}:{}", finding.line_number.unwrap_or(0), finding.id),
+                            "enrichment_v1",
+                        );
+
+                        if let Some(d) = desc {
+                            if !d.is_empty() {
+                                cache.insert(cache_key.clone(), d.clone());
+                                tracing::debug!("Cache stored for finding {:?}", finding.id);
+                            }
+                        }
+                    };
 
                     // Handle description
                     enriched.description = match desc {
                         Some(d) if !d.is_empty() => {
-                            success_count += 1;
+                            enriched_results[i].0 = Some(d.clone());
                             d.clone()
                         }
                         _ => {
-                            if llm_failed && finding.description.is_empty() {
+                            enriched_results[i].0 = Some(finding.description.clone());
+                            if finding.description.is_empty() {
                                 format!(
                                     "Security issue: {} at {}:{} (CWE: {:?}). LLM enrichment unavailable.",
                                     finding.title,
@@ -155,16 +206,8 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
                                     finding.line_number.unwrap_or(0),
                                     finding.cwe_id
                                 )
-                            } else if !finding.description.is_empty() {
-                                finding.description.clone()
                             } else {
-                                format!(
-                                    "Security issue: {} at {}:{} (CWE: {:?})",
-                                    finding.title,
-                                    finding.file_path,
-                                    finding.line_number.unwrap_or(0),
-                                    finding.cwe_id
-                                )
+                                finding.description.clone()
                             }
                         }
                     };
@@ -172,11 +215,13 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
                     // Handle recommendation
                     enriched.recommendation = match rec {
                         Some(r) if !r.trim().is_empty() => {
-                            success_count += 1;
+                            enriched_results[i].1 = Some(r.clone());
                             Some(r.clone())
                         }
                         _ => finding.recommendation.clone().or_else(|| {
-                            Some("Review and fix the identified security issue.".to_string())
+                            Some(String::from(
+                                "Review and fix the identified security issue.",
+                            ))
                         }),
                     };
 
@@ -184,8 +229,8 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
                 }
             }
             Err(e) => {
-                failure_count += batch.len();
                 tracing::warn!("Batch enrichment failed: {}", e);
+                failure_count += batch.len();
                 for finding in batch {
                     let mut enriched = finding.clone();
                     if enriched.description.is_empty() {
@@ -207,6 +252,11 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
         }
 
         batch_start = batch_end;
+
+        // Count successes in this batch
+        let batch_success = enriched_results.iter().filter(|(d, _)| d.is_some()).count();
+        success_count += batch_success;
+        failure_count += batch.len() - batch_success;
     }
 
     if success_count == 0 && failure_count > 0 {
@@ -227,18 +277,24 @@ pub async fn enrich_findings_batched<C: LlmChatClient>(
 
 impl EnrichmentService {
     /// Create a new enrichment service
-    pub fn new(config: &LlmConfig) -> Self {
+    pub fn new(
+        config: &LlmConfig,
+        enrichment_cache: Option<crate::enrichment_cache::EnrichmentCache>,
+    ) -> Self {
         let llm_client = if !config.api_key.is_empty() && !config.base_url.is_empty() {
             Some(LlmClient::new(config.clone()))
         } else {
             None
         };
-        Self { llm_client }
+        Self {
+            llm_client,
+            enrichment_cache,
+        }
     }
 
     /// Enrich findings with LLM-generated description and recommendation
     pub async fn enrich_findings(
-        &self,
+        &mut self,
         findings: &[VulnerabilityFinding],
     ) -> (Vec<VulnerabilityFinding>, bool) {
         let client = match &self.llm_client {
@@ -254,7 +310,13 @@ impl EnrichmentService {
 
         if batch_size > 1 && !findings.is_empty() {
             // Batched path
-            let enriched = enrich_findings_batched(client, findings, batch_size).await;
+            let enriched = enrich_findings_batched(
+                client,
+                findings,
+                batch_size,
+                self.enrichment_cache.as_mut(),
+            )
+            .await;
             let llm_completely_failed = enriched
                 .iter()
                 .all(|f| f.description.contains("LLM enrichment unavailable"));
@@ -440,5 +502,10 @@ impl EnrichmentService {
         }
 
         None
+    }
+
+    /// Take ownership of the enrichment cache used during enrichment.
+    pub fn take_enrichment_cache(&mut self) -> Option<crate::enrichment_cache::EnrichmentCache> {
+        self.enrichment_cache.take()
     }
 }

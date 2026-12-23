@@ -233,8 +233,9 @@ impl PresetOverlay {
             if !output.dir.is_empty() {
                 base.output.dir = output.dir.clone();
             }
-            if output.include_rejected {
-                base.output.include_rejected = output.include_rejected;
+            // Option<bool> semantics: presence in preset = explicit value (can disable)
+            if let Some(val) = output.include_rejected {
+                base.output.include_rejected = Some(val);
             }
         }
 

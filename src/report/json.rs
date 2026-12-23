@@ -141,7 +141,7 @@ pub fn write_findings_json(
     };
 
     let json = if let Some(cfg) = config {
-        if cfg.output.include_rejected {
+        if let Some(true) = &cfg.output.include_rejected {
             // Include rejected findings with their reasons
             let rejected_json: Vec<RejectedFindingJson> = rejected_findings
                 .iter()

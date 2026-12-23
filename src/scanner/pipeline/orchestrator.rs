@@ -122,7 +122,7 @@ impl PhaseGraph {
         }
     }
 
-    /// Total number of phases in the scan pipeline (24).
+    /// Total number of phases in the scan pipeline (PhaseSpec::total()).
     pub fn total_phases(&self) -> usize {
         self.phases.len()
     }
@@ -132,7 +132,7 @@ impl PhaseGraph {
         self.phases.iter().position(|p| p == phase).unwrap_or(0) + 1
     }
 
-    /// Get the display name for a phase in "NN/24 Name" format.
+    /// Get the display name for a phase in "NN/PhaseSpec::total() Name" format.
     pub fn display_name(&self, phase: &ScanPhase) -> String {
         if let Some(metadata) = self.metadata.get(phase) {
             format!(

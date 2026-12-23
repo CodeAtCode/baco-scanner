@@ -1,7 +1,12 @@
 //! Documentation coverage: every config.example.toml section must be documented
 //! in docs/configuration.md, and every user-facing CLI subcommand must appear
 //! in README.md. Keeps docs honest as new sections/subcommands are added.
+//!
+//! Also pins value contracts the docs have drifted on: phase counts, confidence
+//! adjustments, config defaults, the built-in preset set, research-integration
+//! counts, and `file.rs:NNN` citations staying inside the referenced file.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -103,7 +108,7 @@ fn documented_phase_count_matches_the_pipeline() {
     let root = repo_root();
     let total = baco::scanner::phase_spec::PhaseSpec::total();
 
-    let mut files = vec![root.join("README.md")];
+    let mut files = vec![root.join("README.md"), root.join("CONTRIBUTING.md")];
     let docs = root.join("docs");
     for entry in fs::read_dir(&docs).expect("docs directory must exist") {
         let path = entry.expect("readable docs entry").path();
@@ -140,21 +145,34 @@ fn documented_phase_count_matches_the_pipeline() {
     );
 }
 
-/// The phase counts a line claims, from `<n>-phase` and `<n> phases`.
+/// The phase counts a line claims, from `<n>-phase` and `<n> phases`, also with
+/// one word in between (`<n> analysis phases`). "parallel" and "sequential" name a
+/// subset of the pipeline, so `3 parallel phases` is not a claim about the total.
 fn phase_count_claims(line: &str) -> Vec<usize> {
     let mut found = Vec::new();
 
     for marker in ["-phase", " phases"] {
         for (idx, _) in line.match_indices(marker) {
-            let digits: String = line[..idx]
-                .chars()
-                .rev()
-                .take_while(|c| c.is_ascii_digit())
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            if let Ok(n) = digits.parse::<usize>() {
+            let before = &line[..idx];
+            let mut number = trailing_digits(before);
+            if number.is_empty() {
+                // `<n> <word> phases`: step over one word and the space before it
+                let word: String = before
+                    .chars()
+                    .rev()
+                    .take_while(|c| c.is_ascii_alphabetic())
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                if !word.is_empty() && word != "parallel" && word != "sequential" {
+                    let rest = &before[..before.len() - word.len()];
+                    if let Some(rest) = rest.strip_suffix(' ') {
+                        number = trailing_digits(rest);
+                    }
+                }
+            }
+            if let Ok(n) = number.parse::<usize>() {
                 found.push(n);
             }
         }
@@ -174,6 +192,49 @@ fn phase_count_claims(line: &str) -> Vec<usize> {
     }
 
     found
+}
+
+/// The digits at the end of `text`, or an empty string.
+fn trailing_digits(text: &str) -> String {
+    text.chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect()
+}
+
+#[test]
+fn phase_count_claims_reads_one_word_between_number_and_phases() {
+    assert_eq!(phase_count_claims("It runs 23 analysis phases"), vec![23]);
+    assert_eq!(phase_count_claims("a 16-phase core"), vec![16]);
+    assert_eq!(phase_count_claims("all 16 phases"), vec![16]);
+    assert!(phase_count_claims("3 parallel phases").is_empty());
+    assert!(phase_count_claims("13 sequential phases").is_empty());
+    assert!(phase_count_claims("the scanner phases").is_empty());
+}
+
+/// The MSRV in CONTRIBUTING.md must be the `rust-version` in Cargo.toml.
+#[test]
+fn contributing_msrv_matches_cargo_rust_version() {
+    let root = repo_root();
+    let cargo = fs::read_to_string(root.join("Cargo.toml")).expect("Cargo.toml readable");
+    let manifest: toml::Value = toml::from_str(&cargo).expect("Cargo.toml parses");
+    let msrv = manifest["package"]["rust-version"]
+        .as_str()
+        .expect("Cargo.toml sets package.rust-version");
+
+    let contributing =
+        fs::read_to_string(root.join("CONTRIBUTING.md")).expect("CONTRIBUTING.md readable");
+    let line = contributing
+        .lines()
+        .find(|line| line.contains("MSRV"))
+        .expect("CONTRIBUTING.md states an MSRV");
+    assert!(
+        line.contains(&format!("Rust {msrv}+")) && line.contains(&format!("after Rust {msrv}.")),
+        "CONTRIBUTING.md MSRV line does not match rust-version {msrv}: {line}"
+    );
 }
 
 /// Collect every `.rs` file under `dir`, recursively.
@@ -272,4 +333,418 @@ fn removed_phases_are_not_advertised_in_the_docs() {
             );
         }
     }
+}
+
+/// Confidence-adjustment rows in docs/output-interpretation.md must match
+/// src/confidence_refinement.rs. Two values were documented swapped (+0.05 and
+/// +0.15), one row advertised an adjustment that does not exist ("CVE pattern
+/// match +0.1"), and the never-submit penalty was described as additive when it
+/// is a ×0.1 multiplier.
+///
+/// The refinement constants are inline expressions, not named consts, so the
+/// authority is asserted by anchored substring instead of parsing; the doc rows
+/// are asserted exactly.
+#[test]
+fn confidence_table_rows_match_refinement() {
+    let root = repo_root();
+    let docs = fs::read_to_string(root.join("docs/output-interpretation.md"))
+        .expect("output-interpretation.md readable");
+    let source = fs::read_to_string(root.join("src/confidence_refinement.rs"))
+        .expect("confidence_refinement.rs readable");
+
+    let start = docs
+        .find("### How Confidence Gets Adjusted")
+        .expect("confidence section present");
+    let section: Vec<&str> = docs[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with('#'))
+        .collect();
+
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let mut in_table = false;
+    for line in &section {
+        if line.contains("| Factor |") {
+            in_table = true;
+            continue;
+        }
+        if !in_table {
+            continue;
+        }
+        if !line.starts_with('|') {
+            break;
+        }
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        if cells.len() >= 3 && (cells[1].contains("---") || cells[1].is_empty()) {
+            continue;
+        }
+        if cells.len() >= 3 {
+            rows.push((cells[1].to_string(), cells[2].to_string()));
+        }
+    }
+    assert!(
+        rows.len() >= 5,
+        "confidence table rows not parsed (found {}) — the parser is broken",
+        rows.len()
+    );
+
+    let expected = [
+        ("High/Critical severity", "+0.05"),
+        ("LLM verification confirmed", "+0.15"),
+        ("Multi-source confirmation", "+0.1"),
+        ("False-positive pattern detected", "-0.2"),
+    ];
+    for (needle, delta) in expected {
+        let row = rows
+            .iter()
+            .find(|(factor, _)| factor.contains(needle))
+            .unwrap_or_else(|| panic!("confidence table row for `{needle}` missing"));
+        assert_eq!(
+            row.1, delta,
+            "confidence row `{needle}` documents `{}`, but confidence_refinement.rs applies {delta}",
+            row.1
+        );
+        // Anchored authority check: `(... + 0.05)` with the closing paren, so
+        // `+ 0.1` cannot be satisfied by `+ 0.15`.
+        let op = if delta.starts_with('-') { "- " } else { "+ " };
+        let magnitude = delta.trim_start_matches(['+', '-']);
+        let anchor = format!("refined_score {op}{magnitude})");
+        assert!(
+            source.contains(&anchor),
+            "confidence_refinement.rs no longer contains `{anchor}` — the authority moved, update this test and the docs table"
+        );
+    }
+
+    let never_submit = rows
+        .iter()
+        .find(|(factor, _)| factor.contains("Never-submit"))
+        .expect("confidence table documents the never-submit penalty");
+    assert!(
+        never_submit.1.contains("0.1")
+            && (never_submit.1.contains('×') || never_submit.1.contains("multiplier")),
+        "never-submit penalty must be documented as a ×0.1 multiplier, found `{}`",
+        never_submit.1
+    );
+    assert!(
+        source.contains("refined_score * never_submit_multiplier"),
+        "confidence_refinement.rs no longer multiplies by never_submit_multiplier — update this test"
+    );
+
+    assert!(
+        !rows.iter().any(|(factor, _)| factor.contains("CVE")),
+        "confidence table documents a CVE-pattern adjustment that does not exist in confidence_refinement.rs"
+    );
+}
+
+/// Config defaults documented in docs/configuration.md must match the code:
+/// the docs once claimed temperature 0.0 (actual 0.5) and
+/// citation-verification default false (actual true).
+#[test]
+fn documented_config_defaults_match_code() {
+    let root = repo_root();
+    let docs =
+        fs::read_to_string(root.join("docs/configuration.md")).expect("configuration.md readable");
+
+    let temp_default = baco::config::default_llm_temperature();
+    let temp_line = docs
+        .lines()
+        .find(|l| l.contains("Default temperature"))
+        .expect("configuration.md documents the default temperature");
+    assert!(
+        temp_line.contains(&format!("{temp_default}")),
+        "documented default temperature must be {temp_default} (default_llm_temperature): {temp_line}"
+    );
+
+    let expected_enabled = baco::config::CitationVerificationConfig::default().enabled;
+    let start = docs
+        .find("### Citation Verification Gate")
+        .expect("citation verification section present");
+    let section: Vec<&str> = docs[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with("### "))
+        .collect();
+    let enabled_line = section
+        .iter()
+        .find(|l| l.contains("`enabled`") && l.contains("| bool |"))
+        .expect("citation verification table documents `enabled`");
+    let cells: Vec<&str> = enabled_line.split('|').map(str::trim).collect();
+    assert!(
+        cells.len() >= 4,
+        "citation verification table row shape changed: {enabled_line}"
+    );
+    assert_eq!(
+        cells[3],
+        format!("`{expected_enabled}`"),
+        "[citation_verification] enabled documented as `{}`, but CitationVerificationConfig::default() is {expected_enabled}",
+        cells[3]
+    );
+}
+
+/// The Built-in Presets table in docs/configuration.md must list exactly
+/// BUILTIN_PRESETS: the `php` preset was dropped from the table while staying
+/// registered and shipped on disk.
+#[test]
+fn builtin_presets_table_matches_builtin_presets() {
+    let root = repo_root();
+    let docs =
+        fs::read_to_string(root.join("docs/configuration.md")).expect("configuration.md readable");
+
+    let start = docs
+        .find("### Built-in Presets")
+        .expect("built-in presets section present");
+    let section: Vec<&str> = docs[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with("### "))
+        .collect();
+    let documented: HashSet<&str> = section
+        .iter()
+        .filter(|l| l.starts_with("| `"))
+        .filter_map(|l| l.split('`').nth(1))
+        .collect();
+
+    assert!(
+        !documented.is_empty(),
+        "preset table rows not parsed — the parser is broken"
+    );
+
+    let builtin: HashSet<&str> = baco::preset::BUILTIN_PRESETS.iter().copied().collect();
+    let missing: Vec<_> = builtin.difference(&documented).collect();
+    let extra: Vec<_> = documented.difference(&builtin).collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "preset table drift against BUILTIN_PRESETS: missing {missing:?}, documenting non-existent {extra:?}"
+    );
+}
+
+/// `file.rs:NNN` citations in docs/configuration.md must point inside the
+/// referenced file, so a citation cannot silently rot past the end of the file
+/// after upstream edits.
+#[test]
+fn source_line_citations_stay_in_bounds() {
+    let root = repo_root();
+    let docs =
+        fs::read_to_string(root.join("docs/configuration.md")).expect("configuration.md readable");
+
+    let stop = |c: char| c.is_whitespace() || matches!(c, '`' | '(' | ')' | '[' | ']' | ',' | '"');
+
+    let mut checked = 0;
+    for (line_no, line) in docs.lines().enumerate() {
+        for (idx, _) in line.match_indices(".rs:") {
+            let before = &line[..idx + 3];
+            let path: String = before
+                .chars()
+                .rev()
+                .take_while(|c| !stop(*c))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            if !path.contains('/') {
+                continue;
+            }
+            let rest = &line[idx + 4..];
+            let digits = |s: &str| -> (usize, usize, usize) {
+                let start_len = s.chars().take_while(|c| c.is_ascii_digit()).count();
+                let start: usize = s[..start_len].parse().unwrap_or(0);
+                let mut consumed = start_len;
+                let end = if s[start_len..].starts_with('-') {
+                    let tail = &s[start_len + 1..];
+                    let end_len = tail.chars().take_while(|c| c.is_ascii_digit()).count();
+                    consumed += 1 + end_len;
+                    tail[..end_len].parse().unwrap_or(0)
+                } else {
+                    start
+                };
+                (start, end, consumed)
+            };
+            let (start_line, end_line, _) = digits(rest);
+            let source = fs::read_to_string(root.join(&path)).unwrap_or_else(|e| {
+                panic!(
+                    "{}:{} cites `{path}`: {e}",
+                    "docs/configuration.md",
+                    line_no + 1
+                )
+            });
+            let total = source.lines().count();
+            assert!(
+                start_line >= 1 && start_line <= total && end_line <= total,
+                "{}:{} cites {}:{}-{} but the file has {} lines",
+                "docs/configuration.md",
+                line_no + 1,
+                path,
+                start_line,
+                end_line,
+                total
+            );
+            checked += 1;
+        }
+    }
+    assert!(
+        checked >= 3,
+        "expected at least 3 line citations in configuration.md, checked {checked} — the parser is broken"
+    );
+}
+
+/// README.md research-integration claims must equal the rows in the
+/// integration table: the README advertised 19 while the table held 20.
+#[test]
+fn readme_research_count_matches_integration_table() {
+    let root = repo_root();
+    let readme = fs::read_to_string(root.join("README.md")).expect("README readable");
+    let integration = fs::read_to_string(root.join("docs/research-integration.md"))
+        .expect("research-integration.md readable");
+
+    let mut rows = 0usize;
+    let mut lines = integration.lines().peekable();
+    while let Some(line) = lines.next() {
+        if line.contains("| Paper") {
+            lines.next(); // separator row
+            for body in lines {
+                if body.starts_with('|') {
+                    rows += 1;
+                } else {
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    assert!(
+        rows > 0,
+        "integration table rows not parsed — the parser is broken"
+    );
+
+    let phrases = [
+        "research integrations",
+        "research techniques",
+        "integrated papers",
+    ];
+    let mut claims = 0;
+    for (line_no, line) in readme.lines().enumerate() {
+        for phrase in phrases {
+            let Some(idx) = line.find(phrase) else {
+                continue;
+            };
+            let before = &line[..idx];
+            let digits: String = before
+                .chars()
+                .rev()
+                .skip_while(|c| *c == ' ')
+                .take_while(|c| c.is_ascii_digit())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            if digits.is_empty() {
+                continue;
+            }
+            let claimed: usize = digits.parse().expect("digits parse");
+            claims += 1;
+            assert_eq!(
+                claimed,
+                rows,
+                "README.md:{} claims {} research integrations but the table has {rows} rows",
+                line_no + 1,
+                claimed
+            );
+        }
+    }
+    assert!(
+        claims >= 3,
+        "expected at least 3 research-count claims in README.md, found {claims} — the parser is broken"
+    );
+}
+
+/// The citation-verification docs must describe actual behavior: confidence
+/// untouched, note added on failure. The docs once claimed "confidence halved"
+/// while the code leaves confidence alone.
+#[test]
+fn citation_verification_documented_accurately() {
+    let root = repo_root();
+    let docs =
+        fs::read_to_string(root.join("docs/configuration.md")).expect("configuration.md readable");
+    let source = fs::read_to_string(root.join("src/citation_verification.rs"))
+        .expect("citation_verification.rs readable");
+
+    let start = docs
+        .find("### Citation Verification Gate")
+        .expect("citation verification section present");
+    let section: Vec<&str> = docs[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with("### "))
+        .collect();
+    let section = section.join("\n");
+
+    assert!(
+        !section.contains("halved"),
+        "docs must not claim confidence is halved on citation failure"
+    );
+    assert!(
+        section.contains("left untouched"),
+        "docs must state confidence is left untouched on citation failure"
+    );
+    assert!(
+        section.contains("note added"),
+        "docs must state a note is added on citation failure"
+    );
+    assert!(
+        source.contains("Confidence is deliberately left alone"),
+        "citation_verification.rs authority comment drifted — update this test and the docs"
+    );
+}
+
+/// Phantom config sections and dead links must not come back: the docs once
+/// documented an `[agent_scaffold]` section that no ScannerConfig field backs,
+/// and linked to a non-existent docs/argus-analysis.md twice.
+#[test]
+fn no_phantom_sections_or_dead_links() {
+    let root = repo_root();
+    let config_src =
+        fs::read_to_string(root.join("src/config/mod.rs")).expect("config/mod.rs readable");
+    let docs =
+        fs::read_to_string(root.join("docs/configuration.md")).expect("configuration.md readable");
+
+    assert!(
+        !config_src.contains("agent_scaffold"),
+        "`agent_scaffold` must not exist in ScannerConfig — if it is added intentionally, document it and update this test"
+    );
+    assert!(
+        !docs.contains("[agent_scaffold]"),
+        "docs/configuration.md must not document the non-existent [agent_scaffold] section"
+    );
+    assert!(
+        !docs.contains("argus-analysis.md"),
+        "docs/configuration.md must not link to the non-existent argus-analysis.md"
+    );
+    assert!(
+        docs.contains("[citation_verification]"),
+        "real sections stay documented — the parser above depends on this section"
+    );
+}
+
+/// CONTRIBUTING.md and README.md must not carry stale survey counts:
+/// CONTRIBUTING once claimed 31 papers while the survey holds 36.
+#[test]
+fn paper_counts_match_survey() {
+    let root = repo_root();
+    let survey = fs::read_to_string(root.join("docs/llm-vuln-detection-papers-survey.md"))
+        .expect("papers survey readable");
+    let contributing =
+        fs::read_to_string(root.join("CONTRIBUTING.md")).expect("CONTRIBUTING.md readable");
+
+    assert!(
+        survey.contains("36 papers") || survey.contains("36-paper"),
+        "papers survey header drifted — update this test and CONTRIBUTING.md"
+    );
+    assert!(
+        contributing.contains("36 academic papers"),
+        "CONTRIBUTING.md must cite the 36-paper survey"
+    );
+    assert!(
+        !contributing.contains("31 academic papers"),
+        "CONTRIBUTING.md still claims 31 academic papers"
+    );
 }

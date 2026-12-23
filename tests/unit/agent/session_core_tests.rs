@@ -1319,7 +1319,7 @@ fn test_progress_callback_type() {
 #[test]
 fn test_parse_agent_verdict_fenced_json() {
     let content = "```json\n{\n  \"compiled\": false,\n  \"test_passed\": false,\n  \"log\": \"Failed to compile\"\n}\n```";
-    let verdict = baco::agent::session::parse_agent_verdict(content, None);
+    let verdict = baco::agent::session::parse_agent_verdict(content, None, "");
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
     assert_eq!(verdict.log, "Failed to compile");
@@ -1330,6 +1330,7 @@ fn test_parse_agent_verdict_bare_json_confirmed() {
     let verdict = baco::agent::session::parse_agent_verdict(
         "{\"compiled\": true, \"test_passed\": true, \"log\": \"ok\"}",
         None,
+        "",
     );
     assert!(verdict.compiled);
     assert!(verdict.test_passed);
@@ -1341,6 +1342,7 @@ fn test_parse_agent_verdict_key_value_protocol() {
     let verdict = baco::agent::session::parse_agent_verdict(
         "compiled=true\ntest_passed=true\nVulnerability confirmed",
         None,
+        "",
     );
     assert!(verdict.compiled);
     assert!(verdict.test_passed);
@@ -1355,6 +1357,7 @@ fn test_parse_agent_verdict_json_with_extra_fields() {
     let verdict = baco::agent::session::parse_agent_verdict(
         r#"{"compiled": true, "test_passed": false, "log": "failed", "extra": "ignored", "nested": {}}"#,
         None,
+        "",
     );
     assert!(verdict.compiled);
     assert!(!verdict.test_passed);
@@ -1366,6 +1369,7 @@ fn test_parse_agent_verdict_legacy_false_values() {
     let verdict = baco::agent::session::parse_agent_verdict(
         "compiled=false\ntest_passed=false\nTest failed",
         None,
+        "",
     );
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
@@ -1377,6 +1381,7 @@ fn test_parse_agent_verdict_json_false_values() {
     let verdict = baco::agent::session::parse_agent_verdict(
         r#"{"compiled": false, "test_passed": false, "log": "both failed"}"#,
         None,
+        "",
     );
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
@@ -1386,14 +1391,14 @@ fn test_parse_agent_verdict_json_false_values() {
 #[test]
 fn test_parse_agent_verdict_malformed_json_falls_back_to_keyvalue() {
     let content = "compiled=true\ntest_passed=false\nSome notes";
-    let verdict = baco::agent::session::parse_agent_verdict(content, None);
+    let verdict = baco::agent::session::parse_agent_verdict(content, None, "");
     assert!(verdict.compiled);
     assert!(!verdict.test_passed);
 }
 
 #[test]
 fn test_parse_agent_verdict_empty_json_object() {
-    let verdict = baco::agent::session::parse_agent_verdict("{}", None);
+    let verdict = baco::agent::session::parse_agent_verdict("{}", None, "");
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
     assert_eq!(verdict.log, "{}"); // missing log falls back to the raw content
@@ -1401,7 +1406,7 @@ fn test_parse_agent_verdict_empty_json_object() {
 
 #[test]
 fn test_parse_agent_verdict_whitespace_only() {
-    let verdict = baco::agent::session::parse_agent_verdict("   \n\n   ", None);
+    let verdict = baco::agent::session::parse_agent_verdict("   \n\n   ", None, "");
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
 }
@@ -1480,7 +1485,7 @@ async fn test_session_with_zero_max_turns() {
 
 #[test]
 fn test_parse_agent_verdict_plain_text_falls_back() {
-    let verdict = baco::agent::session::parse_agent_verdict("Error: sandbox unavailable", None);
+    let verdict = baco::agent::session::parse_agent_verdict("Error: sandbox unavailable", None, "");
     assert!(!verdict.compiled);
     assert!(!verdict.test_passed);
     assert_eq!(verdict.log, "Error: sandbox unavailable");
@@ -1497,6 +1502,7 @@ fn verdict(compiled: bool, test_passed: bool, log: &str) -> AgentVerdict {
         compiled,
         test_passed,
         log: log.to_string(),
+        nonce: String::new(),
         sink_reached: false,
         reached_anchor: None,
     }

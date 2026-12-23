@@ -10,6 +10,7 @@ pub trait SandboxLike: Send + Sync {
         command: &str,
         args: &[&str],
         timeout_secs: Option<u64>,
+        nonce: Option<&str>,
     ) -> Result<ToolResult, String>;
     fn validate_test_source(&self, path: &str, content: &str) -> Result<(), String>;
     fn create_temp_file(&self, path: &str, content: &str) -> Result<std::path::PathBuf, String>;
@@ -22,6 +23,8 @@ pub trait Tool: Send + Sync {
         &self,
         args: serde_json::Value,
         sandbox: &dyn SandboxLike,
+        project_root: &std::path::Path,
+        nonce: Option<String>,
     ) -> Result<ToolResult, String>;
 }
 
@@ -93,9 +96,9 @@ pub fn tool_definitions(allow_run: bool) -> Vec<serde_json::Value> {
             }, "required": ["pattern", "path"]}
         }}),
         json!({"type": "function", "function": {
-            "name": "file_write", "description": "Write a file inside the project root",
+            "name": "file_write", "description": "Write a file to the sandbox tempdir (agent workspace root)",
             "parameters": {"type": "object", "properties": {
-                "path": {"type": "string", "description": "Filename (placed in sandbox tempdir)"},
+                "path": {"type": "string", "description": "Filename relative to sandbox tempdir"},
                 "content": {"type": "string", "description": "File content"}
             }, "required": ["path", "content"]}
         }}),

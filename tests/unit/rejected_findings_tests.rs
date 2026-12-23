@@ -77,7 +77,7 @@ fn test_json_output_with_include_rejected_true() {
     config.output = OutputConfig {
         dir: "/tmp".to_string(),
         evidence_gate: false,
-        include_rejected: true,
+        include_rejected: Some(true),
     };
 
     // Write JSON with include_rejected = true
@@ -157,7 +157,7 @@ fn test_html_output_with_rejected_findings() {
 
     // Create a minimal config with include_rejected = true
     let mut config = ScannerConfig::default();
-    config.output.include_rejected = true;
+    config.output.include_rejected = Some(true);
 
     let result = generate_html_report(
         &[finding],
@@ -235,7 +235,7 @@ fn test_json_rejected_finding_structure() {
     config.output = OutputConfig {
         dir: "/tmp".to_string(),
         evidence_gate: false,
-        include_rejected: true,
+        include_rejected: Some(true),
     };
 
     let _ = write_findings_json(

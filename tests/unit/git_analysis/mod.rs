@@ -4,4 +4,4 @@ mod analyzer_tests;
 mod helpers_tests;
 mod models_tests;
 mod patterns_tests;
-mod tests;
+mod tests_tests;

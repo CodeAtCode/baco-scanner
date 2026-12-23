@@ -151,7 +151,7 @@ pub async fn run_confidence_scoring(
 
 /// Run AI aggregation phase.
 pub async fn run_ai_aggregation(
-    _scanner: &crate::scanner::Scanner,
+    scanner: &crate::scanner::Scanner,
     cfg: PhaseConfig<'_>,
 ) -> ScanResult<(Vec<VulnerabilityFinding>, Vec<String>)> {
     let PhaseConfig {
@@ -174,13 +174,25 @@ pub async fn run_ai_aggregation(
             return Ok((findings, analyzed_files.to_vec()));
         }
     };
-    let aggregation = crate::report::ai_aggregation::AiAggregationPhase::new(llm_config);
-
-    // Enrich findings with LLM analysis (populates description and recommendation)
+    // Enrich findings with LLM analysis, passing the Scanner's cache so inserts persist
+    let mut aggregation = crate::report::ai_aggregation::AiAggregationPhase::new(
+        llm_config,
+        Some(scanner.enrichment_cache().clone()),
+    );
     let (enriched_findings, _llm_failed) = aggregation.enrich_findings_with_llm(&findings).await;
 
     tracing::debug!("AI aggregation complete");
     pb.set_position(pb.position() + 100);
+    // Take ownership of the enriched cache and persist it
+    if let Some(enriched_cache) = aggregation.take_enrichment_cache() {
+        // Empty output dir on the SCANNER (the path source) = no configured
+        // scan output (some tests); skip rather than litter the process CWD.
+        if !scanner.output_dir().is_empty() {
+            if let Err(e) = enriched_cache.save(&scanner.enrichment_cache_path()) {
+                tracing::warn!("Failed to save enrichment cache: {}", e);
+            }
+        }
+    }
     Ok((enriched_findings, analyzed_files.to_vec()))
 }
 
@@ -260,7 +272,7 @@ pub async fn run_reporting(
     // Get rejected findings from scanner state
     let rejected_findings = scanner.state.borrow().rejected_findings.clone();
     tracing::info!(
-        "Reporting: {} findings, {} rejected (include_rejected={})",
+        "Reporting: {} findings, {} rejected (include_rejected={:?})",
         findings.len(),
         rejected_findings.len(),
         config.output.include_rejected

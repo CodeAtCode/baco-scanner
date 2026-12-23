@@ -54,3 +54,9 @@ pub mod tools;
 pub mod ui;
 pub mod validation;
 pub mod vuln_spec; // VulInSpec specification-guided detection
+
+// Public API for tests
+pub use agent::{AgentVerdict, parse_agent_verdict, resolve_verification_outcome};
+pub use enrichment_cache::EnrichmentCache;
+pub use findings::VulnerabilityFinding;
+pub use report::ai_aggregation;

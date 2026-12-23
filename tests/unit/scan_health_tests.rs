@@ -215,7 +215,7 @@ fn test_json_report_contains_scan_health_section() {
 
     // include_rejected triggers the full report object shape, which carries the summary sections
     let mut config = baco::config::ScannerConfig::default();
-    config.output.include_rejected = true;
+    config.output.include_rejected = Some(true);
 
     let result = write_findings_json(
         &findings,

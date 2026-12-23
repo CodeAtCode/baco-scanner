@@ -158,3 +158,42 @@ pub struct AiAggregationStatistics {
     /// Average AI confidence score
     pub average_confidence: f32,
 }
+
+/// AI Aggregation phase for LLM-based finding analysis
+#[derive(Debug, Clone)]
+pub struct AiAggregationPhase {
+    llm_config: crate::llm::LlmConfig,
+    enrichment_cache: Option<crate::enrichment_cache::EnrichmentCache>,
+}
+
+impl AiAggregationPhase {
+    pub fn new(
+        llm_config: crate::llm::LlmConfig,
+        enrichment_cache: Option<crate::enrichment_cache::EnrichmentCache>,
+    ) -> Self {
+        Self {
+            llm_config,
+            enrichment_cache,
+        }
+    }
+
+    pub fn llm_config(&self) -> &crate::llm::LlmConfig {
+        &self.llm_config
+    }
+
+    pub fn enrichment_cache(&self) -> Option<&crate::enrichment_cache::EnrichmentCache> {
+        self.enrichment_cache.as_ref()
+    }
+
+    pub fn take_enrichment_cache(&mut self) -> Option<crate::enrichment_cache::EnrichmentCache> {
+        self.enrichment_cache.take()
+    }
+
+    pub async fn enrich_findings_with_llm(
+        &mut self,
+        findings: &[crate::findings::VulnerabilityFinding],
+    ) -> (Vec<crate::findings::VulnerabilityFinding>, bool) {
+        // TODO: Implement LLM-based enrichment
+        (findings.to_vec(), false)
+    }
+}

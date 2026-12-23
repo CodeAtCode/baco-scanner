@@ -237,21 +237,8 @@ pub fn build_metadata_rows(finding: &VulnerabilityFinding) -> MetadataRows {
     rows
 }
 
-/// Convert markdown to HTML (shared utility).
-fn markdown_to_html(md: &str) -> String {
-    let normalized = md.replace("\\n", "\n");
-    let escaped = html_escape::encode_text(&normalized);
-
-    let mut options = pulldown_cmark::Options::empty();
-    options.insert(pulldown_cmark::Options::ENABLE_STRIKETHROUGH);
-    options.insert(pulldown_cmark::Options::ENABLE_TABLES);
-    options.insert(pulldown_cmark::Options::ENABLE_FOOTNOTES);
-
-    let parser = pulldown_cmark::Parser::new_ext(&escaped, options);
-    let mut html_output = String::new();
-    pulldown_cmark::html::push_html(&mut html_output, parser);
-    html_output
-}
+/// Convert markdown to HTML (shared utility - delegates to utilities module).
+pub(super) use crate::report::html::utilities::markdown_to_html;
 
 /// Code snippet presenter - handles code/diff rendering.
 pub struct CodeSnippetPresenter {

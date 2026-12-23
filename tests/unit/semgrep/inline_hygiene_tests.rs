@@ -1,3 +1,6 @@
+//! Inline tests moved from the semgrep production module (formerly its
+//! `#[cfg(test)] mod tests` block).
+
 use baco::findings::Severity;
 use baco::semgrep::SemgrepRunner;
 use std::fs;

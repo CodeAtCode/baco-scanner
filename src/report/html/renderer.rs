@@ -215,7 +215,9 @@ pub fn generate_html_report(
     // Build appendix HTML
     let mut appendix_html = String::new();
 
-    let include_rejected = config.map(|c| c.output.include_rejected).unwrap_or(false);
+    let include_rejected = config
+        .and_then(|c| c.output.include_rejected)
+        .unwrap_or(false);
 
     if gate_enabled && !unverified_findings.is_empty() {
         appendix_html.push_str(r#"<section class="unverified-appendix">"#);

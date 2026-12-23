@@ -59,70 +59,16 @@ impl FileIndex {
 
         let walk = WalkDir::new(project_path).into_iter();
         for entry in walk {
-            let entry = entry?;
-            let entry_path = entry.path();
-
-            // Compute relative path for matching
-            let relative_path = entry_path.strip_prefix(project_path).ok();
-            if exclude_matcher.is_excluded(entry_path, relative_path) {
-                continue;
-            }
-            if !entry.file_type().is_file() {
-                continue;
-            }
-
-            // Hidden files (dotfiles) are not source targets
-            if entry
-                .file_name()
-                .to_str()
-                .is_some_and(|n| n.starts_with('.'))
-            {
-                continue;
-            }
-
-            // Symlink containment: resolve real path and check it's under the scan root
-            if entry
-                .path()
-                .symlink_metadata()
-                .ok()
-                .is_some_and(|m| m.file_type().is_symlink())
-            {
-                if let Ok(real_path) = std::fs::canonicalize(entry.path()) {
-                    if !real_path.starts_with(&canonical_root) {
-                        tracing::debug!(
-                            "Skipping symlink {:?} -> {:?}: escapes scan root",
-                            entry_path,
-                            real_path
-                        );
-                        continue;
-                    }
-                }
-            }
-
-            let metadata = entry.metadata()?;
-            let size = metadata.len();
-            if size > max_size {
-                continue;
-            }
-
-            if let Some(ext) = entry_path
-                .extension()
-                .and_then(|e: &std::ffi::OsStr| e.to_str())
-            {
-                // Extension matching is case-insensitive (test.C is C)
-                let ext = ext.to_lowercase();
-                if let Some(lang) = lang_extensions.get(&ext) {
-                    // Always set hash to None; hashes will be recomputed from current file content
-                    // when needed, not copied from the previous index
-                    files.push(FileInfo {
-                        path: entry_path.to_path_buf(),
-                        size,
-                        language: lang.clone(),
-                        hash: None,
-                    });
-                    total_size += size;
-                }
-            }
+            Self::walk_entry(
+                &entry?,
+                project_path,
+                &exclude_matcher,
+                &canonical_root,
+                max_size,
+                &lang_extensions,
+                &mut files,
+                &mut total_size,
+            );
         }
 
         Ok(FileIndex {
@@ -130,6 +76,86 @@ impl FileIndex {
             total_size,
             hash_store: previous_hash_store,
         })
+    }
+
+    /// Walk a single file entry and add it to the file list.
+    #[allow(clippy::too_many_arguments)]
+    fn walk_entry(
+        entry: &walkdir::DirEntry,
+        project_path: &str,
+        exclude_matcher: &ExcludeMatcher,
+        canonical_root: &PathBuf,
+        max_size: u64,
+        lang_extensions: &std::collections::HashMap<String, String>,
+        files: &mut Vec<FileInfo>,
+        total_size: &mut u64,
+    ) {
+        let entry_path = entry.path();
+
+        // Compute relative path for matching
+        let relative_path = entry_path.strip_prefix(project_path).ok();
+        if exclude_matcher.is_excluded(entry_path, relative_path) {
+            return;
+        }
+        if !entry.file_type().is_file() {
+            return;
+        }
+
+        // Hidden files (dotfiles) are not source targets
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|n| n.starts_with('.'))
+        {
+            return;
+        }
+
+        // Symlink containment: resolve real path and check it's under the scan root
+        if entry
+            .path()
+            .symlink_metadata()
+            .ok()
+            .is_some_and(|m| m.file_type().is_symlink())
+        {
+            if let Ok(real_path) = std::fs::canonicalize(entry.path()) {
+                if !real_path.starts_with(canonical_root) {
+                    tracing::debug!(
+                        "Skipping symlink {:?} -> {:?}: escapes scan root",
+                        entry_path,
+                        real_path
+                    );
+                    return;
+                }
+            }
+        }
+
+        let metadata = match entry.metadata() {
+            Ok(metadata) => metadata,
+            Err(_) => return,
+        };
+        let size = metadata.len();
+        if size > max_size {
+            return;
+        }
+
+        if let Some(ext) = entry_path
+            .extension()
+            .and_then(|e: &std::ffi::OsStr| e.to_str())
+        {
+            // Extension matching is case-insensitive (test.C is C)
+            let ext = ext.to_lowercase();
+            if let Some(lang) = lang_extensions.get(&ext) {
+                // Always set hash to None; hashes will be recomputed from current file content
+                // when needed, not copied from the previous index
+                files.push(FileInfo {
+                    path: entry_path.to_path_buf(),
+                    size,
+                    language: lang.clone(),
+                    hash: None,
+                });
+                *total_size += size;
+            }
+        }
     }
 
     /// Index a project, recording a content hash for every file.
@@ -176,68 +202,16 @@ impl FileIndex {
         let walk = WalkDir::new(project_path).into_iter();
 
         for entry in walk {
-            let entry = entry?;
-            let entry_path = entry.path();
-
-            // Compute relative path for matching
-            let relative_path = entry_path.strip_prefix(project_path).ok();
-            if exclude_matcher.is_excluded(entry_path, relative_path) {
-                continue;
-            }
-            if !entry.file_type().is_file() {
-                continue;
-            }
-
-            // Hidden files (dotfiles) are not source targets
-            if entry
-                .file_name()
-                .to_str()
-                .is_some_and(|n| n.starts_with('.'))
-            {
-                continue;
-            }
-
-            // Symlink containment: resolve real path and check it's under the scan root
-            if entry
-                .path()
-                .symlink_metadata()
-                .ok()
-                .is_some_and(|m| m.file_type().is_symlink())
-            {
-                if let Ok(real_path) = std::fs::canonicalize(entry.path()) {
-                    if !real_path.starts_with(&canonical_root) {
-                        tracing::debug!(
-                            "Skipping symlink {:?} -> {:?}: escapes scan root",
-                            entry_path,
-                            real_path
-                        );
-                        continue;
-                    }
-                }
-            }
-
-            let metadata = entry.metadata()?;
-            let size = metadata.len();
-            if size > max_size {
-                continue;
-            }
-
-            if let Some(ext) = entry_path
-                .extension()
-                .and_then(|e: &std::ffi::OsStr| e.to_str())
-            {
-                // Extension matching is case-insensitive (test.C is C)
-                let ext = ext.to_lowercase();
-                if let Some(lang) = lang_extensions.get(&ext) {
-                    all_files.push(FileInfo {
-                        path: entry_path.to_path_buf(),
-                        size,
-                        language: lang.clone(),
-                        hash: None,
-                    });
-                    total_size += size;
-                }
-            }
+            Self::walk_entry(
+                &entry?,
+                project_path,
+                &exclude_matcher,
+                &canonical_root,
+                max_size,
+                &lang_extensions,
+                &mut all_files,
+                &mut total_size,
+            );
         }
 
         tracing::info!(

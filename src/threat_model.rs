@@ -175,8 +175,8 @@ pub async fn build_threat_model(
             }
         }
         Err(e) => {
-            // LLM call failed - log ONE line with offending values and continue
-            tracing::warn!("Threat model LLM call failed: {}", e);
+            // LLM call failed - log warning with phase name and offending values
+            tracing::warn!("Threat model phase LLM call failed: {}", e);
         }
     }
 

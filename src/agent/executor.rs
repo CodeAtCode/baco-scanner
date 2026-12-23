@@ -83,6 +83,9 @@ pub fn create_empty_finding(
         tools_used,
         sink_reached: false,
         reached_anchor: None,
+        nonce: String::new(),
+        compiled: false,
+        test_passed: false,
     }
 }
 
@@ -137,6 +140,9 @@ pub fn create_audit_finding(
         tools_used,
         sink_reached: false,
         reached_anchor: None,
+        nonce: String::new(),
+        compiled: false,
+        test_passed: false,
     }
 }
 
@@ -154,6 +160,7 @@ pub async fn execute_tool_calls(
     turn: u32,
     max_turns: u32,
     turn_label: &str,
+    nonce: Option<String>,
 ) -> (
     Vec<String>,
     Option<PathBuf>,
@@ -173,7 +180,12 @@ pub async fn execute_tool_calls(
                 tools_used.push(tool_call.name.clone());
             }
 
-            let result = tool.execute(tool_call.arguments.clone(), sandbox);
+            let result = tool.execute(
+                tool_call.arguments.clone(),
+                sandbox,
+                project_root,
+                nonce.clone(),
+            );
             let result_str = match &result {
                 Ok(r) => {
                     let output = truncate_tool_output(&r.output);
@@ -182,17 +194,26 @@ pub async fn execute_tool_calls(
                 Err(e) => format!("Tool {} error: {}\n\n", tool_call.name, e),
             };
 
-            // Capture test_run output for marker parsing
-            if tool_call.name == "test_run" && result.is_ok() {
-                if let Ok(r) = &result {
+            // Capture test_run output for marker parsing and nonce extraction
+            if tool_call.name == "test_run" {
+                if let Ok(ref r) = result {
                     test_run_output = Some(r.output.clone());
                 }
             }
 
             // Capture test source path if file_write was used
+            // Only set after successful write (sandbox ensures file exists in scratch dir).
+            // The path is relative to sandbox temp_dir, not project_root.
             if tool_call.name == "file_write" {
-                if let Some(path) = tool_call.arguments.get("path").and_then(|v| v.as_str()) {
-                    test_source_path = Some(project_root.join(path));
+                if let Ok(ref r) = result {
+                    if r.success {
+                        if let Some(path) = tool_call.arguments.get("path").and_then(|v| v.as_str())
+                        {
+                            // Path is already relative to sandbox temp_dir from sandbox.validate_test_source()
+                            // We store it as-is; it's the artifact that actually ran.
+                            test_source_path = Some(sandbox.temp_dir().join(path));
+                        }
+                    }
                 }
             }
 

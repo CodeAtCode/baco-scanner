@@ -50,6 +50,8 @@ pub struct Scanner {
     /// Config file the scan was started with, recorded in the checkpoint so a
     /// resume reproduces the same settings instead of falling back to defaults.
     pub config_path: Option<PathBuf>,
+    /// Enrichment cache for LLM enrichment/hunt-prompt results.
+    pub enrichment_cache: crate::enrichment_cache::EnrichmentCache,
 }
 
 impl Scanner {
@@ -113,6 +115,10 @@ impl Scanner {
         &self.target_path
     }
 
+    pub fn enrichment_cache(&self) -> &crate::enrichment_cache::EnrichmentCache {
+        &self.enrichment_cache
+    }
+
     pub fn new(config: config::ScannerConfig, target_path: PathBuf, force: bool) -> Self {
         Self::with_initial_findings(config, target_path, Vec::new(), force)
     }
@@ -135,6 +141,14 @@ impl Scanner {
         initial_findings: Vec<VulnerabilityFinding>,
         force: bool,
     ) -> Self {
+        let enrichment_cache_path = PathBuf::from(&config.output.dir).join("enrichment_cache.json");
+        let enrichment_cache =
+            crate::enrichment_cache::EnrichmentCache::load(enrichment_cache_path.as_path())
+                .unwrap_or_else(|_| {
+                    tracing::debug!("Failed to load enrichment cache, using empty cache");
+                    crate::enrichment_cache::EnrichmentCache::new()
+                });
+
         let (sender, _) = watch::channel(ScannerState {
             findings: initial_findings,
             current_phase: ScanPhase::Indexing,
@@ -163,6 +177,7 @@ impl Scanner {
             metrics_tracker: LlmMetricsTracker::new(),
             project_stack: None,
             config_path: None,
+            enrichment_cache,
         }
     }
 
@@ -180,5 +195,25 @@ impl Scanner {
     /// Get Git remote URL from a repository path
     pub fn get_git_remote_url(repo_path: &str) -> Option<String> {
         super::env::get_git_remote_url(repo_path)
+    }
+
+    /// The configured scan output directory (empty = not configured).
+    pub fn output_dir(&self) -> &str {
+        &self.config.output.dir
+    }
+
+    /// Create a cache key for enrichment.
+    pub fn create_enrichment_key(
+        &self,
+        file_path: &str,
+        function_id: &str,
+        content_hash: &str,
+    ) -> crate::enrichment_cache::ContentHash {
+        crate::enrichment_cache::create_key(file_path, function_id, content_hash)
+    }
+
+    /// Get the cache path for enrichment.
+    pub fn enrichment_cache_path(&self) -> PathBuf {
+        crate::enrichment_cache::cache_path(&PathBuf::from(&self.config.output.dir))
     }
 }

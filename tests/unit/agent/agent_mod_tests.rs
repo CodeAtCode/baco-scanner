@@ -9,6 +9,9 @@ use std::path::PathBuf;
 #[test]
 fn test_into_finding_with_evidence_path() {
     let finding = AgentFinding {
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
         finding: VulnerabilityFinding {
             id: "test-1".to_string(),
             title: "Test Finding".to_string(),
@@ -64,6 +67,9 @@ fn test_into_finding_with_evidence_path() {
 #[test]
 fn test_into_finding_with_compile_path_only() {
     let finding = AgentFinding {
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
         finding: VulnerabilityFinding {
             id: "test-2".to_string(),
             title: "Test".to_string(),
@@ -119,6 +125,9 @@ fn test_into_finding_with_compile_path_only() {
 #[test]
 fn test_into_finding_with_turns_and_tools() {
     let finding = AgentFinding {
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
         finding: VulnerabilityFinding {
             id: "test-3".to_string(),
             title: "Test".to_string(),
@@ -174,6 +183,9 @@ fn test_into_finding_with_turns_and_tools() {
 #[test]
 fn test_into_finding_with_test_log() {
     let finding = AgentFinding {
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
         finding: VulnerabilityFinding {
             id: "test-4".to_string(),
             title: "Test".to_string(),
@@ -229,6 +241,9 @@ fn test_into_finding_with_test_log() {
 #[test]
 fn test_into_finding_preserves_existing_verification_notes() {
     let finding = AgentFinding {
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
         finding: VulnerabilityFinding {
             id: "test-5".to_string(),
             title: "Test".to_string(),

@@ -240,7 +240,7 @@ fn test_sandbox_create_temp_file_blocks_dangerous_content() {
 fn test_sandbox_run_with_timeout_success() {
     let (sandbox, _tmpdir) = create_sandbox();
 
-    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], Some(5));
+    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], Some(5), None);
     assert!(result.is_ok());
     let tool_result = result.unwrap();
     assert!(tool_result.success);
@@ -251,7 +251,7 @@ fn test_sandbox_run_with_timeout_success() {
 fn test_sandbox_run_with_timeout_failure() {
     let (sandbox, _tmpdir) = create_sandbox();
 
-    let result = sandbox.run_with_timeout("false", &[], Some(5));
+    let result = sandbox.run_with_timeout("false", &[], Some(5), None);
     assert!(result.is_ok());
     let tool_result = result.unwrap();
     assert!(!tool_result.success);
@@ -261,7 +261,7 @@ fn test_sandbox_run_with_timeout_failure() {
 fn test_sandbox_run_with_timeout_nonexistent_command() {
     let (sandbox, _tmpdir) = create_sandbox();
 
-    let result = sandbox.run_with_timeout("nonexistent_cmd_xyz_123", &[], Some(1));
+    let result = sandbox.run_with_timeout("nonexistent_cmd_xyz_123", &[], Some(1), None);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("spawn"));
 }
@@ -363,7 +363,12 @@ fn test_file_read_executes_successfully() {
 
     let tool = FileReadTool;
     let args = serde_json::json!({ "path": "test.txt" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
     let tool_result = result.unwrap();
@@ -377,22 +382,45 @@ fn test_file_read_missing_file_error() {
 
     let tool = FileReadTool;
     let args = serde_json::json!({ "path": "nonexistent.txt" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Path does not exist"));
+    let err = result.unwrap_err();
+    assert!(
+        err.contains("File not found in repo"),
+        "actual error: {}",
+        err
+    );
 }
 
 #[test]
 fn test_file_read_path_traversal_blocked() {
-    let (sandbox, _tmpdir) = create_sandbox();
+    let (sandbox, tmpdir) = create_sandbox();
 
     let tool = FileReadTool;
-    let args = serde_json::json!({ "path": "../etc/passwd" });
-    let result = tool.execute(args, &sandbox);
+    // Deterministic escape target (hardcoded ../etc/passwd does not survive
+    // symlinked TMPDIRs): a probe file in the tmpdir's parent always exists
+    // and always resolves outside project_root.
+    let probe_name = format!("baco_traversal_probe_{}.txt", std::process::id());
+    let probe = tmpdir.path().parent().unwrap().join(&probe_name);
+    std::fs::write(&probe, "secret").unwrap();
+    let args = serde_json::json!({ "path": format!("../{}", probe_name) });
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
+    let _ = std::fs::remove_file(&probe);
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Path traversal"));
+    let err = result.unwrap_err();
+    assert!(err.contains("Path escapes repo"), "actual error: {}", err);
 }
 
 #[test]
@@ -401,7 +429,12 @@ fn test_file_read_missing_path_argument() {
 
     let tool = FileReadTool;
     let args = serde_json::json!({});
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
@@ -414,7 +447,12 @@ fn test_file_read_empty_file() {
 
     let tool = FileReadTool;
     let args = serde_json::json!({ "path": "empty.txt" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
     assert_eq!(result.unwrap().output, "");
@@ -433,7 +471,12 @@ fn test_pattern_search_within_sandbox() {
 
     let tool = PatternSearchTool;
     let args = serde_json::json!({ "pattern": "hello", "path": tmpdir.path().to_string_lossy().to_string() });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
     let tool_result = result.unwrap();
@@ -446,7 +489,12 @@ fn test_pattern_search_outside_sandbox_blocked() {
 
     let tool = PatternSearchTool;
     let args = serde_json::json!({ "pattern": "test", "path": "/etc" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Path outside sandbox"));
@@ -458,7 +506,12 @@ fn test_pattern_search_missing_pattern_argument() {
 
     let tool = PatternSearchTool;
     let args = serde_json::json!({ "path": "." });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'pattern'"));
@@ -470,7 +523,12 @@ fn test_pattern_search_missing_path_argument() {
 
     let tool = PatternSearchTool;
     let args = serde_json::json!({ "pattern": "test" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
@@ -488,7 +546,12 @@ fn test_file_write_executes_successfully() {
 
     let tool = FileWriteTool;
     let args = serde_json::json!({ "path": "output.txt", "content": "test content" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
     let tool_result = result.unwrap();
@@ -509,7 +572,12 @@ fn test_file_write_missing_path_argument() {
 
     let tool = FileWriteTool;
     let args = serde_json::json!({ "content": "test" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
@@ -521,7 +589,12 @@ fn test_file_write_missing_content_argument() {
 
     let tool = FileWriteTool;
     let args = serde_json::json!({ "path": "test.txt" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'content'"));
@@ -533,7 +606,12 @@ fn test_file_write_empty_content() {
 
     let tool = FileWriteTool;
     let args = serde_json::json!({ "path": "empty.txt", "content": "" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
     let written_path = tmpdir.path().join("empty.txt");
@@ -555,7 +633,12 @@ fn test_test_compile_rust_success() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.rs", "language": "rust" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     // Compilation may fail but tool execution should succeed
     assert!(result.is_ok());
@@ -569,7 +652,12 @@ fn test_test_compile_python_success() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.py", "language": "python" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
 }
@@ -582,7 +670,12 @@ fn test_test_compile_c_success() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.c", "language": "c" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
 }
@@ -595,7 +688,12 @@ fn test_test_compile_cpp_success() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.cpp", "language": "cpp" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
 }
@@ -608,7 +706,12 @@ fn test_test_compile_unsupported_language() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.xyz", "language": "unsupported" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Unsupported language"));
@@ -620,7 +723,12 @@ fn test_test_compile_missing_language_argument() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "source_path": "test.rs" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'language'"));
@@ -632,7 +740,12 @@ fn test_test_compile_missing_source_path_argument() {
 
     let tool = TestCompileTool;
     let args = serde_json::json!({ "language": "rust" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'source_path'"));
@@ -652,7 +765,12 @@ fn test_test_run_python_script() {
 
     let tool = TestRunTool;
     let args = serde_json::json!({ "executable_path": "test.py" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
 }
@@ -663,7 +781,12 @@ fn test_test_run_missing_executable_path_argument() {
 
     let tool = TestRunTool;
     let args = serde_json::json!({});
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        _tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'executable_path'"));
@@ -677,7 +800,12 @@ fn test_test_run_with_custom_timeout() {
 
     let tool = TestRunTool;
     let args = serde_json::json!({ "executable_path": "test.py", "timeout_secs": 10 });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(
+        args,
+        &sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
 
     assert!(result.is_ok());
 }
@@ -737,6 +865,9 @@ fn test_agent_finding_into_finding_with_test_source_path() {
         tools_used: vec![],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = finding.into_finding();
@@ -757,6 +888,9 @@ fn test_agent_finding_into_finding_with_compile_path_only() {
         tools_used: vec![],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = finding.into_finding();
@@ -777,6 +911,9 @@ fn test_agent_finding_into_finding_prefers_test_source_over_compile() {
         tools_used: vec![],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = finding.into_finding();
@@ -798,6 +935,9 @@ fn test_agent_finding_into_finding_with_turns_and_tools_no_path() {
         tools_used: vec!["file_read".to_string(), "pattern_search".to_string()],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = finding.into_finding();
@@ -821,6 +961,9 @@ fn test_agent_finding_into_finding_with_test_log() {
         tools_used: vec![],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = agent_finding.into_finding();
@@ -844,6 +987,9 @@ fn test_agent_finding_into_finding_preserves_existing_verification_notes() {
         tools_used: vec![],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let result = agent_finding.into_finding();
@@ -865,6 +1011,9 @@ fn test_agent_finding_serialization_roundtrip() {
         tools_used: vec!["file_read".to_string()],
         sink_reached: false,
         reached_anchor: None,
+        compiled: false,
+        nonce: String::new(),
+        test_passed: false,
     };
 
     let serialized = serde_json::to_string(&finding).unwrap();

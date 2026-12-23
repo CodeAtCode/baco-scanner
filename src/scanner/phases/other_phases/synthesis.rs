@@ -4,7 +4,7 @@ use crate::findings::VulnerabilityFinding;
 use crate::scanner::phases::PhaseConfig;
 use crate::scanner::progress::progress_position;
 
-/// Run the Validate phase (phase 9/15).
+/// Run the Validate phase.
 ///
 /// LLM-as-judge rationale validation implementing the CORRECT paper (arxiv:2504.13474).
 /// For each finding, an LLM evaluates the soundness of the reasoning and adjusts

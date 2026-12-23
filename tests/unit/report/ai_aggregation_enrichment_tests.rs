@@ -94,7 +94,7 @@ fn create_empty_config() -> LlmConfig {
 #[test]
 fn test_enrichment_service_new_with_valid_config_creates_client() {
     let config = create_valid_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // A configured service must never lose a finding, whether or not the endpoint
     // answers. Asserting only the count keeps this deterministic on a developer
@@ -128,7 +128,7 @@ fn test_enrichment_service_new_with_empty_api_key_no_client() {
         cache_dir: None,
         max_concurrent: 3,
     };
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // Service created with empty API key - client should be None
     // Verify through behavior: enrich_findings returns unenriched findings
@@ -156,7 +156,7 @@ fn test_enrichment_service_new_with_empty_base_url_no_client() {
         cache_dir: None,
         max_concurrent: 3,
     };
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // Service created with empty base_url - client should be None
     let findings = vec![create_finding("f1", "Test", Severity::High, "src/test.rs")];
@@ -170,7 +170,7 @@ fn test_enrichment_service_new_with_empty_base_url_no_client() {
 #[test]
 fn test_enrichment_service_new_with_both_empty_no_client() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     // Service created with both empty - client should be None
     let findings = vec![create_finding("f1", "Test", Severity::High, "src/test.rs")];
@@ -282,7 +282,7 @@ fn test_extract_json_field_numeric_value_stringified() {
 #[tokio::test]
 async fn test_enrich_findings_empty_findings_returns_empty() {
     let config = create_valid_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let findings: Vec<VulnerabilityFinding> = Vec::new();
 
     let (enriched, llm_failed) = service.enrich_findings(&findings).await;
@@ -294,7 +294,7 @@ async fn test_enrich_findings_empty_findings_returns_empty() {
 #[tokio::test]
 async fn test_enrich_findings_with_no_client_returns_unenriched() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let findings = vec![create_finding("f1", "Test", Severity::High, "src/test.rs")];
 
     let (enriched, llm_failed) = service.enrich_findings(&findings).await;
@@ -307,7 +307,7 @@ async fn test_enrich_findings_with_no_client_returns_unenriched() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_finding_id() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding("unique-id-123", "Test", Severity::High, "src/test.rs");
     let findings = vec![finding];
 
@@ -319,7 +319,7 @@ async fn test_enrich_findings_preserves_finding_id() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_finding_severity() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding("f1", "Test", Severity::Critical, "src/test.rs");
     let findings = vec![finding];
 
@@ -331,7 +331,7 @@ async fn test_enrich_findings_preserves_finding_severity() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_file_path() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding("f1", "Test", Severity::High, "/path/to/file.rs");
     let findings = vec![finding];
 
@@ -343,7 +343,7 @@ async fn test_enrich_findings_preserves_file_path() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_cwe_id() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let mut finding = create_finding("f1", "Test", Severity::High, "src/test.rs");
     finding.cwe_id = Some("CWE-79".to_string());
     let findings = vec![finding];
@@ -356,7 +356,7 @@ async fn test_enrich_findings_preserves_cwe_id() {
 #[tokio::test]
 async fn test_enrich_findings_handles_finding_without_line_number() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding_without_line("f1");
     let findings = vec![finding];
 
@@ -368,7 +368,7 @@ async fn test_enrich_findings_handles_finding_without_line_number() {
 #[tokio::test]
 async fn test_enrich_findings_handles_finding_without_cwe() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding_without_cwe("f1");
     let findings = vec![finding];
 
@@ -380,7 +380,7 @@ async fn test_enrich_findings_handles_finding_without_cwe() {
 #[tokio::test]
 async fn test_enrich_findings_multiple_findings_all_processed() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let findings = vec![
         create_finding("f1", "Test 1", Severity::High, "src/test1.rs"),
         create_finding("f2", "Test 2", Severity::Critical, "src/test2.rs"),
@@ -398,7 +398,7 @@ async fn test_enrich_findings_multiple_findings_all_processed() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_existing_description_when_no_client() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding_with_description("f1", "Existing description");
     let findings = vec![finding];
 
@@ -410,7 +410,7 @@ async fn test_enrich_findings_preserves_existing_description_when_no_client() {
 #[tokio::test]
 async fn test_enrich_findings_preserves_existing_recommendation_when_no_client() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let finding = create_finding_with_recommendation("f1", "Existing recommendation");
     let findings = vec![finding];
 
@@ -425,7 +425,7 @@ async fn test_enrich_findings_preserves_existing_recommendation_when_no_client()
 #[tokio::test]
 async fn test_enrich_findings_returns_false_for_llm_failed_when_no_client() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let findings = vec![create_finding("f1", "Test", Severity::High, "src/test.rs")];
 
     let (_, llm_failed) = service.enrich_findings(&findings).await;
@@ -441,7 +441,7 @@ async fn test_enrich_findings_returns_false_for_llm_failed_when_no_client() {
 #[tokio::test]
 async fn test_enrich_findings_single_finding() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
     let findings = vec![create_finding(
         "single",
         "Only one",
@@ -458,7 +458,7 @@ async fn test_enrich_findings_single_finding() {
 #[tokio::test]
 async fn test_enrich_findings_finding_with_all_fields_populated() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     let mut finding = create_finding("f1", "Complete", Severity::High, "src/complete.rs");
     finding.description = "Full description".to_string();
@@ -587,7 +587,7 @@ fn test_build_volatile_enrichment_tail_includes_file_path() {
 #[tokio::test]
 async fn test_enrichment_merge_precedence_description() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     let mut finding = create_finding("f1", "Test", Severity::High, "src/test.rs");
     finding.description = "Existing description".to_string();
@@ -602,7 +602,7 @@ async fn test_enrichment_merge_precedence_description() {
 #[tokio::test]
 async fn test_enrichment_merge_precedence_recommendation() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     let mut finding = create_finding("f1", "Test", Severity::High, "src/test.rs");
     finding.recommendation = Some("Existing recommendation".to_string());
@@ -620,7 +620,7 @@ async fn test_enrichment_merge_precedence_recommendation() {
 #[tokio::test]
 async fn test_enrichment_merge_precedence_cwe_id() {
     let config = create_empty_config();
-    let service = EnrichmentService::new(&config);
+    let mut service = EnrichmentService::new(&config, None);
 
     let mut finding = create_finding("f1", "Test", Severity::High, "src/test.rs");
     finding.cwe_id = Some("CWE-79".to_string());

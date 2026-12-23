@@ -1,30 +1,75 @@
-/// Convert markdown to HTML
+/// Convert markdown to HTML with XSS-safe link handling
 pub fn markdown_to_html(md: &str) -> String {
     // First convert literal \n to real newlines (LLM sometimes sends escaped)
     let normalized = md.replace("\\n", "\n");
-
-    // First escape any HTML entities to prevent XSS
-    let escaped = html_escape::encode_text(&normalized);
 
     let mut options = pulldown_cmark::Options::empty();
     options.insert(pulldown_cmark::Options::ENABLE_STRIKETHROUGH);
     options.insert(pulldown_cmark::Options::ENABLE_TABLES);
     options.insert(pulldown_cmark::Options::ENABLE_FOOTNOTES);
+    options.insert(pulldown_cmark::Options::ENABLE_TASKLISTS);
 
-    let parser = pulldown_cmark::Parser::new_ext(&escaped, options);
+    let parser = pulldown_cmark::Parser::new_ext(&normalized, options);
     let mut html_output = String::new();
-    pulldown_cmark::html::push_html(&mut html_output, parser);
+
+    // Filter dangerous link schemes at the parser-event level: allowlisted
+    // schemes keep their anchors; anything else renders as plain text with no
+    // href, so LLM-derived markdown cannot smuggle javascript:/data: URIs.
+    let mut filtered_events = Vec::new();
+    let mut in_rejected_link = false;
+    for event in parser {
+        match event {
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Link(link_type, dest, title)) => {
+                // Browsers strip leading whitespace/control chars before parsing
+                // the scheme, so the check must strip them too.
+                let trimmed =
+                    dest.trim_start_matches(|c: char| c.is_whitespace() || c.is_control());
+                let allowed = trimmed.starts_with("//")
+                    || trimmed.find(':').is_none_or(|pos| {
+                        matches!(
+                            trimmed[..pos].to_ascii_lowercase().as_str(),
+                            "http" | "https" | "mailto"
+                        )
+                    });
+                if allowed {
+                    filtered_events.push(pulldown_cmark::Event::Start(pulldown_cmark::Tag::Link(
+                        link_type, dest, title,
+                    )));
+                } else {
+                    // Drop the anchor; the inner text events still render.
+                    in_rejected_link = true;
+                }
+            }
+            pulldown_cmark::Event::End(pulldown_cmark::Tag::Link(..)) if in_rejected_link => {
+                in_rejected_link = false;
+            }
+            pulldown_cmark::Event::Html(raw) => {
+                // Raw HTML in the markdown is untrusted (LLM-derived): emit it
+                // as text so push_html escapes it instead of passing it through.
+                filtered_events.push(pulldown_cmark::Event::Text(raw));
+            }
+            other => filtered_events.push(other),
+        }
+    }
+
+    pulldown_cmark::html::push_html(&mut html_output, filtered_events.into_iter());
     html_output
 }
 
-/// Severity statistics
-#[derive(Debug, Default)]
+/// Severity statistics structure for HTML report
+#[derive(Debug, Clone, Default)]
 pub struct SeverityStats {
     pub critical: usize,
     pub high: usize,
     pub medium: usize,
     pub low: usize,
     pub info: usize,
+}
+
+impl SeverityStats {
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 /// Calculate severity counts from findings

@@ -91,7 +91,7 @@ pub fn render_finding_with_id(finding: &VulnerabilityFinding, finding_id: &str) 
                 .unwrap_or("unknown");
             format!(
                 r#"<br><strong>Source:</strong> {}<br><strong>Mode:</strong> <span class="agent-badge">Agent</span>"#,
-                source
+                encode_text(source)
             )
         } else if let Some(model) = &finding.llm_model {
             if model.is_empty() {

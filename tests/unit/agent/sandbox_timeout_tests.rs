@@ -22,6 +22,7 @@ fn test_timeout_actually_kills_process() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(1),
+        None,
     );
 
     let elapsed = start.elapsed();
@@ -67,6 +68,7 @@ fn test_no_pipe_deadlock_with_large_output() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(5),
+        None,
     );
 
     let elapsed = start.elapsed();
@@ -110,6 +112,7 @@ fn test_normal_process_with_output() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(5),
+        None,
     );
 
     assert!(result.is_ok(), "Should succeed: {:?}", result);
@@ -135,6 +138,7 @@ fn test_failing_process_returns_error_status() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(5),
+        None,
     );
 
     assert!(
@@ -163,6 +167,7 @@ fn test_zero_timeout_means_no_timeout() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(0),
+        None,
     );
 
     assert!(
@@ -189,6 +194,7 @@ fn test_quick_exit_does_not_false_timeout() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(1),
+        None,
     );
 
     let elapsed = start.elapsed();
@@ -222,6 +228,7 @@ fn test_stderr_is_drained() {
         "python3",
         &[script_path.to_string_lossy().as_ref()],
         Some(5),
+        None,
     );
 
     assert!(result.is_ok(), "Should succeed: {:?}", result);

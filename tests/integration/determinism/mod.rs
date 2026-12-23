@@ -1,3 +1,1 @@
-//! Determinism tests
-
-mod determinism_test;
+mod determinism_tests;

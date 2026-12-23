@@ -29,12 +29,28 @@ pub struct CacheEntry {
     pub content_hash: String,
 }
 
+/// On-disk record format for cache entries (string-key safe).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CacheRecord {
+    key: ContentHash,
+    entry: CacheEntry,
+}
+
+/// On-disk wrapper format with record array.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CacheWrapper {
+    schema: u32,
+    builder_versions: HashMap<String, u32>,
+    #[serde(default)]
+    records: Vec<CacheRecord>,
+}
+
 /// The persisted enrichment cache.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EnrichmentCache {
     pub schema: u32,
     pub builder_versions: HashMap<String, u32>,
-    #[serde(flatten)]
+    #[serde(skip)]
     pub entries: HashMap<ContentHash, CacheEntry>,
 }
 
@@ -120,39 +136,82 @@ impl EnrichmentCache {
             .retain(|key, _| key.function_id != builder_name);
     }
 
-    /// Save the cache to disk atomically.
+    /// Save the cache to disk atomically using record-based format.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let target = path.join("enrichment_cache.json");
-        crate::fs_util::write_json_atomic(&target, self)
+        // `path` is the cache FILE path (e.g. <output_dir>/enrichment_cache.json),
+        // built by cache_path(); callers that pass an output dir would silently
+        // create a directory named enrichment_cache.json — the double-join bug.
+        let target = path.to_path_buf();
+
+        // Convert HashMap to Vec<CacheRecord> for string-safe serialization
+        let records: Vec<CacheRecord> = self
+            .entries
+            .iter()
+            .map(|(k, v)| CacheRecord {
+                key: k.clone(),
+                entry: v.clone(),
+            })
+            .collect();
+
+        // Create cache wrapper with empty entries (on-disk uses records array)
+        let _cache_wrapper = EnrichmentCache {
+            schema: self.schema,
+            builder_versions: self.builder_versions.clone(),
+            entries: HashMap::new(),
+        };
+
+        let records_json = serde_json::to_string_pretty(&records)
+            .map_err(|e| format!("Failed to serialize records: {}", e))?;
+
+        let full_json = format!(
+            "{{\"schema\":{},\"builder_versions\":{},\"records\":{}}}",
+            _cache_wrapper.schema,
+            serde_json::to_string(&_cache_wrapper.builder_versions).unwrap_or_default(),
+            records_json
+        );
+
+        crate::fs_util::atomic_write(&target, full_json.as_bytes())
             .map_err(|e| format!("Failed to write enrichment cache: {}", e))
     }
 
-    /// Load the cache from disk.
+    /// Load the cache from disk, rebuilding HashMap from records.
     pub fn load(path: &Path) -> Result<Self, String> {
-        let cache_path = path.join("enrichment_cache.json");
+        // `path` is the cache FILE path, same convention as save().
+        let cache_path = path;
 
         if !cache_path.exists() {
             tracing::debug!("Enrichment cache not found, creating empty cache");
             return Ok(Self::new());
         }
 
-        let content = fs::read_to_string(&cache_path)
+        let content = fs::read_to_string(cache_path)
             .map_err(|e| format!("Failed to read enrichment cache: {}", e))?;
 
-        let cache: EnrichmentCache = serde_json::from_str(&content)
+        // Parse as record-based wrapper format
+        let wrapper: CacheWrapper = serde_json::from_str(&content)
             .map_err(|e| format!("Failed to parse enrichment cache: {}", e))?;
 
+        // Rebuild HashMap from records
+        let mut entries: HashMap<ContentHash, CacheEntry> = HashMap::new();
+        for record in wrapper.records {
+            entries.insert(record.key, record.entry);
+        }
+
         // Validate schema
-        if cache.schema != CACHE_SCHEMA {
+        if wrapper.schema != CACHE_SCHEMA {
             tracing::warn!(
                 "Enrichment cache schema {} != {}, rebuilding cache",
-                cache.schema,
+                wrapper.schema,
                 CACHE_SCHEMA
             );
             return Ok(Self::new());
         }
 
-        Ok(cache)
+        Ok(Self {
+            schema: wrapper.schema,
+            builder_versions: wrapper.builder_versions,
+            entries,
+        })
     }
 
     /// Check if cache file exists and is valid.
@@ -164,7 +223,7 @@ impl EnrichmentCache {
 
         // Try to read and parse
         match fs::read_to_string(&cache_path) {
-            Ok(content) => match serde_json::from_str::<EnrichmentCache>(&content) {
+            Ok(content) => match serde_json::from_str::<CacheWrapper>(&content) {
                 Ok(_) => true,
                 Err(e) => {
                     tracing::warn!("Corrupt enrichment cache file: {}", e);

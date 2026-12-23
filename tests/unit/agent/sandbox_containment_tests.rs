@@ -200,7 +200,7 @@ fn test_file_read_tool_rejects_symlink_escape() {
     // Attempt to read through FileReadTool
     let tool = FileReadTool;
     let args = serde_json::json!({ "path": "escape_link.txt" });
-    let result = tool.execute(args, &sandbox);
+    let result = tool.execute(args, &sandbox, temp_dir.path(), None);
 
     // The operation must fail - we should NOT get the outside file's contents
     match result {

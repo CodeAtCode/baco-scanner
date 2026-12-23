@@ -18,7 +18,12 @@ fn test_file_read_existing_file() {
     let args = serde_json::json!({ "path": "test.txt" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
     let output = result.unwrap().output;
     assert!(output.contains("hello world"));
@@ -31,7 +36,12 @@ fn test_pattern_search_rejects_outside_sandbox() {
     let args = serde_json::json!({ "pattern": "test", "path": "/etc" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
 }
 
@@ -45,7 +55,12 @@ fn test_file_write_valid_content() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 
     let written_path = tmpdir.path().join("test.txt");
@@ -65,7 +80,12 @@ fn test_file_write_allows_rust_unsafe() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok(), "Rust files should allow unsafe blocks");
 }
 
@@ -79,7 +99,12 @@ fn test_file_write_rejects_malicious_python() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
 }
 
@@ -93,7 +118,12 @@ fn test_test_compile_valid_rust() {
     let args = serde_json::json!({ "source_path": "test.rs", "language": "rust" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -107,7 +137,12 @@ fn test_test_compile_python() {
     let args = serde_json::json!({ "source_path": "test.py", "language": "python" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -121,7 +156,12 @@ fn test_test_run_passing() {
     let args = serde_json::json!({ "executable_path": "pass.py" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -135,7 +175,12 @@ fn test_test_run_failing() {
     let args = serde_json::json!({ "executable_path": "fail.py" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
     let output = result.unwrap().output;
     assert!(!output.contains("0"));
@@ -148,9 +193,14 @@ fn test_file_read_missing_file() {
     let args = serde_json::json!({ "path": "nonexistent.txt" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Path does not exist"));
+    assert!(result.unwrap_err().contains("File not found in repo"));
 }
 
 #[test]
@@ -160,7 +210,12 @@ fn test_file_read_missing_path_argument() {
     let args = serde_json::json!({});
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
 }
@@ -179,7 +234,12 @@ fn test_pattern_search_with_context_lines() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
     let output = result.unwrap().output;
     assert!(output.contains("target"));
@@ -192,7 +252,12 @@ fn test_pattern_search_missing_pattern() {
     let args = serde_json::json!({ "path": "test.txt" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'pattern'"));
 }
@@ -204,7 +269,12 @@ fn test_file_write_missing_content() {
     let args = serde_json::json!({ "path": "test.txt" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'content'"));
 }
@@ -216,7 +286,12 @@ fn test_file_write_missing_path() {
     let args = serde_json::json!({ "content": "test" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
 }
@@ -231,7 +306,12 @@ fn test_test_compile_unsupported_language() {
     let args = serde_json::json!({ "source_path": "test.xyz", "language": "unsupported" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Unsupported language"));
 }
@@ -243,7 +323,12 @@ fn test_test_compile_missing_language() {
     let args = serde_json::json!({ "source_path": "test.rs" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'language'"));
 }
@@ -258,7 +343,12 @@ fn test_test_compile_cpp() {
     let args = serde_json::json!({ "source_path": "test.cpp", "language": "cpp" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -272,7 +362,12 @@ fn test_test_compile_c() {
     let args = serde_json::json!({ "source_path": "test.c", "language": "c" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -283,7 +378,12 @@ fn test_test_run_missing_executable_path() {
     let args = serde_json::json!({});
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'executable_path'"));
 }
@@ -301,7 +401,12 @@ fn test_test_run_with_custom_timeout() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -309,12 +414,25 @@ fn test_test_run_with_custom_timeout() {
 fn test_file_read_path_traversal() {
     let tmpdir = tempfile::tempdir().unwrap();
     let tool = FileReadTool;
-    let args = serde_json::json!({ "path": "../etc/passwd" });
+    // Deterministic escape target: a file in the tmpdir's parent, so the
+    // traversal resolves to an EXISTING path outside project_root on every
+    // machine (a hardcoded ../etc/passwd does not survive symlinked TMPDIRs).
+    let probe_name = format!("baco_traversal_probe_{}.txt", std::process::id());
+    let probe = tmpdir.path().parent().unwrap().join(&probe_name);
+    std::fs::write(&probe, "secret").unwrap();
+    let args = serde_json::json!({ "path": format!("../{}", probe_name) });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
+    let _ = std::fs::remove_file(&probe);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Path traversal"));
+    let err = result.unwrap_err();
+    assert!(err.contains("Path escapes repo"), "actual error: {}", err);
 }
 
 #[test]
@@ -324,7 +442,12 @@ fn test_pattern_search_missing_path() {
     let args = serde_json::json!({ "pattern": "test" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'path'"));
 }
@@ -339,7 +462,12 @@ fn test_file_write_path_traversal() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     let err_msg = result.unwrap_err();
     assert!(err_msg.contains("Path traversal") || err_msg.contains("Validation"));
@@ -352,7 +480,12 @@ fn test_test_compile_missing_source_path() {
     let args = serde_json::json!({ "language": "rust" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("Missing 'source_path'"));
 }
@@ -370,7 +503,12 @@ fn test_test_run_with_timeout_secs() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 }
 
@@ -384,7 +522,12 @@ fn test_file_read_empty_file() {
     let args = serde_json::json!({ "path": "empty.txt" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
     assert_eq!(result.unwrap().output, "");
 }
@@ -402,7 +545,12 @@ fn test_pattern_search_empty_result() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
     // grep returns non-success when no match found
     let tool_result = result.unwrap();
@@ -420,7 +568,12 @@ fn test_file_write_empty_content() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok());
 
     let written_path = tmpdir.path().join("empty.txt");
@@ -439,7 +592,12 @@ fn test_test_compile_with_whitespace_content() {
     let args = serde_json::json!({ "source_path": "whitespace.rs", "language": "rust" });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     // Should fail to compile but tool execution should succeed
     assert!(result.is_ok());
 }
@@ -490,7 +648,12 @@ fn test_pattern_search_pattern_starting_with_dash_is_literal() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(result.is_ok(), "tool execution should succeed");
     let output = result.unwrap();
     assert!(
@@ -521,7 +684,12 @@ fn test_pattern_search_has_timeout() {
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 5));
 
     // Should complete quickly with timeout applied
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(
         result.is_ok(),
         "pattern_search should complete with timeout"
@@ -544,7 +712,12 @@ fn test_test_run_rejects_negative_timeout() {
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
     // Should not panic; should use default timeout
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(
         result.is_ok(),
         "negative timeout should clamp to default, not panic"
@@ -566,7 +739,12 @@ fn test_test_run_compiles_and_runs_rust() {
     });
     let sandbox = Box::new(ToolSandbox::new(tmpdir.path().to_path_buf(), 30));
 
-    let result = tool.execute(args, &*sandbox);
+    let result = tool.execute(
+        args,
+        &*sandbox,
+        tmpdir.path(),
+        Some("test-nonce".to_string()),
+    );
     assert!(
         result.is_ok(),
         "rust compilation and execution should succeed"

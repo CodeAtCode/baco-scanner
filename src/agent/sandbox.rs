@@ -120,8 +120,9 @@ impl SandboxLike for ToolSandbox {
         cmd: &str,
         args: &[&str],
         timeout_secs: Option<u64>,
+        nonce: Option<&str>,
     ) -> Result<ToolResult, String> {
-        ToolSandbox::run_with_timeout(self, cmd, args, timeout_secs)
+        ToolSandbox::run_with_timeout(self, cmd, args, timeout_secs, nonce)
     }
     fn validate_test_source(&self, path: &str, content: &str) -> Result<(), String> {
         ToolSandbox::validate_test_source(self, path, content)
@@ -211,6 +212,16 @@ impl ToolSandbox {
         }
     }
 
+    /// Create sandbox with per-session scratch isolation
+    /// - temp_dir must be in /tmp and will be used as the execution root
+    /// - repo access is via file_read tool which reads from project_root (passed separately)
+    pub fn with_scratch_isolation(temp_dir: PathBuf, timeout_secs: Option<u64>) -> Self {
+        Self {
+            temp_dir,
+            timeout_secs: timeout_secs.unwrap_or(crate::config::default_tool_timeout()),
+        }
+    }
+
     pub fn temp_dir(&self) -> &Path {
         &self.temp_dir
     }
@@ -232,11 +243,28 @@ impl ToolSandbox {
         cmd: &str,
         args: &[&str],
         timeout_secs: Option<u64>,
+        nonce: Option<&str>,
     ) -> Result<ToolResult, String> {
         let dur = Duration::from_secs(timeout_secs.unwrap_or(self.timeout_secs));
+
+        // Environment sanitization: allowlist only
+        let valid_keys = ["PATH", "TMPDIR", "HOME", "LANG", "BACO_NONCE"];
+        let mut cmd_env: std::collections::HashMap<std::ffi::OsString, std::ffi::OsString> =
+            std::env::vars_os()
+                .filter(|(k, _)| k.to_str().is_some_and(|key| valid_keys.contains(&key)))
+                .collect();
+
+        // Inject nonce for REACHED marker validation (for sessions that use it).
+        // This nonce is passed from AgentSession to prevent forgery.
+        if let Some(n) = nonce {
+            cmd_env.insert("BACO_NONCE".into(), n.into());
+        }
+
         let child = unsafe {
             Command::new(cmd)
                 .args(args)
+                .envs(cmd_env)
+                .current_dir(&self.temp_dir) // Execution cwd = scratch dir
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .pre_exec(disable_core_dumps)
@@ -252,7 +280,6 @@ impl ToolSandbox {
             String::from_utf8_lossy(&dur.stdout),
             String::from_utf8_lossy(&dur.stderr)
         );
-        // Trim whitespace from output for reliable matching
         Ok(ToolResult {
             tool_call_id: "sandbox".to_string(),
             success: ec == 0,
@@ -270,6 +297,13 @@ impl ToolSandbox {
 
         // Pre-condition: validate path containment before write
         let full = validate_path_containment(&self.temp_dir, path)?;
+
+        // PoC artifacts legitimately live in subdirectories (tests/test_x.py);
+        // create the parent chain inside the scratch before the O_EXCL open.
+        if let Some(parent) = full.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Create parent dir failed: {}", e))?;
+        }
 
         // Create the file with O_NOFOLLOW to prevent symlink-based TOCTOU attacks.
         // create_new (O_CREAT|O_EXCL) ensures we don't clobber an existing file.

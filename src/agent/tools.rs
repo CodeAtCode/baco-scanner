@@ -10,21 +10,41 @@ impl Tool for FileReadTool {
     fn execute(
         &self,
         args: serde_json::Value,
-        sandbox: &dyn SandboxLike,
+        _sandbox: &dyn SandboxLike,
+        project_root: &std::path::Path,
+        _nonce: Option<String>,
     ) -> Result<ToolResult, String> {
         let path = args["path"].as_str().ok_or("Missing 'path' argument")?;
 
-        // Use resolve_safe_path which validates containment and rejects symlinks
-        let full_path = sandbox.resolve_safe_path(path)?;
+        // FileReadTool reads from project_root (repo), not scratch dir.
+        // This allows the agent to read the code it's analyzing while writes
+        // and execution happen in the isolated sandbox temp_dir.
+        let repo_path = project_root.join(path);
 
-        // Additional check: verify the resolved path is not a symlink escaping sandbox
-        let metadata = std::fs::symlink_metadata(&full_path)
+        // Security: use canonicalization to prevent path traversal
+        let canonical_repo_root = std::fs::canonicalize(project_root)
+            .map_err(|e| format!("Cannot canonicalize repo root: {}", e))?;
+        let canonical_repo_path = std::fs::canonicalize(&repo_path).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                format!("File not found in repo: {}", path)
+            } else {
+                format!("Cannot resolve path: {}", e)
+            }
+        })?;
+
+        if !canonical_repo_path.starts_with(&canonical_repo_root) {
+            return Err(format!("Path escapes repo: {}", path));
+        }
+
+        // Verify not a symlink escaping repo
+        let metadata = std::fs::symlink_metadata(&repo_path)
             .map_err(|e| format!("Cannot read metadata: {}", e))?;
         if metadata.file_type().is_symlink() {
             return Err(format!("Symlink not allowed: {}", path));
         }
+
         let mut content = String::new();
-        std::fs::File::open(&full_path)
+        std::fs::File::open(&repo_path)
             .and_then(|mut f| f.read_to_string(&mut content))
             .map_err(|e| {
                 if e.kind() == std::io::ErrorKind::NotFound {
@@ -50,6 +70,8 @@ impl Tool for PatternSearchTool {
         &self,
         args: serde_json::Value,
         sandbox: &dyn SandboxLike,
+        _project_root: &std::path::Path,
+        nonce: Option<String>,
     ) -> Result<ToolResult, String> {
         let pattern = args["pattern"]
             .as_str()
@@ -70,6 +92,7 @@ impl Tool for PatternSearchTool {
             "grep",
             &["-rn", &format!("-C{}", ctx), "--", pattern, path],
             Some(30),
+            nonce.as_deref(),
         )?;
         Ok(ToolResult {
             tool_call_id: "pattern_search".to_string(),
@@ -88,6 +111,8 @@ impl Tool for FileWriteTool {
         &self,
         args: serde_json::Value,
         sandbox: &dyn SandboxLike,
+        _project_root: &std::path::Path,
+        _nonce: Option<String>,
     ) -> Result<ToolResult, String> {
         let path = args["path"].as_str().ok_or("Missing 'path' argument")?;
         let content = args["content"]
@@ -116,6 +141,8 @@ impl Tool for TestCompileTool {
         &self,
         args: serde_json::Value,
         sandbox: &dyn SandboxLike,
+        _project_root: &std::path::Path,
+        nonce: Option<String>,
     ) -> Result<ToolResult, String> {
         let source_path = args["source_path"]
             .as_str()
@@ -134,7 +161,7 @@ impl Tool for TestCompileTool {
             "cpp" => ("g++", vec!["-c", source_path]),
             _ => return Err(format!("Unsupported language: {}", language)),
         };
-        let result = sandbox.run_with_timeout(cmd, &args.to_vec(), None)?;
+        let result = sandbox.run_with_timeout(cmd, &args.to_vec(), None, nonce.as_deref())?;
         Ok(ToolResult {
             tool_call_id: "test_compile".to_string(),
             success: result.success,
@@ -152,6 +179,8 @@ impl Tool for TestRunTool {
         &self,
         args: serde_json::Value,
         sandbox: &dyn SandboxLike,
+        _project_root: &std::path::Path,
+        nonce: Option<String>,
     ) -> Result<ToolResult, String> {
         let path = args["executable_path"]
             .as_str()
@@ -160,23 +189,38 @@ impl Tool for TestRunTool {
             .get("timeout_secs")
             .and_then(|v| v.as_i64())
             .unwrap_or(30);
+        // Clamp timeout to MAX_TOOL_TIMEOUT (300s) to prevent unbounded execution
         let timeout: u64 = if timeout_raw > 0 {
-            timeout_raw.try_into().unwrap_or(30)
+            (timeout_raw as u64).min(crate::config::default_max_tool_timeout())
         } else {
-            30
+            crate::config::default_max_tool_timeout()
         };
         let full = sandbox
             .resolve_safe_path(path)
             .map_err(|e| format!("Path error: {}", e))?;
 
+        // Artifact-only execution: reject files not in the sandbox tempdir
+        if !full.starts_with(sandbox.temp_dir()) {
+            return Err(format!(
+                "Artifact execution rejected: {} is not in the sandbox tempdir {}",
+                full.display(),
+                sandbox.temp_dir().display()
+            ));
+        }
+
         // Determine interpreter based on file extension
         let full_str = full.to_string_lossy().to_string();
+        let nonce_val = nonce.as_deref();
         if path.ends_with(".py") {
-            let result =
-                sandbox.run_with_timeout("python3", &[full_str.as_str()], Some(timeout))?;
+            let result = sandbox.run_with_timeout(
+                "python3",
+                &[full_str.as_str()],
+                Some(timeout),
+                nonce_val,
+            )?;
             Ok(ToolResult {
                 tool_call_id: "test_run".to_string(),
-                success: true,
+                success: result.success,
                 output: result.output,
             })
         } else if path.ends_with(".rs") {
@@ -185,31 +229,32 @@ impl Tool for TestRunTool {
                 .parent()
                 .map(|p| p.join("tmp_out").to_string_lossy().to_string())
                 .unwrap_or_else(|| "tmp_out".to_string());
-            let compile_result =
-                sandbox.run_with_timeout("rustc", &["-o", &out_path, &full_str], Some(timeout))?;
+            let compile_result = sandbox.run_with_timeout(
+                "rustc",
+                &["-o", &out_path, &full_str],
+                Some(timeout),
+                nonce_val,
+            )?;
             if !compile_result.success {
                 return Ok(ToolResult {
                     tool_call_id: "test_run".to_string(),
-                    success: true,
+                    success: false,
                     output: compile_result.output,
                 });
             }
             // Then run
-            let run_result = sandbox.run_with_timeout(&out_path, &[], Some(timeout))?;
+            let run_result = sandbox.run_with_timeout(&out_path, &[], Some(timeout), nonce_val)?;
             Ok(ToolResult {
                 tool_call_id: "test_run".to_string(),
-                success: true,
-                // MARKER PROTOCOL: The test program MUST print a single line to stdout at the moment
-                // it reaches the vulnerable sink: REACHED <finding_file>:<finding_line>
-                // This is runtime evidence from the test process, not model self-report.
+                success: run_result.success,
                 output: run_result.output,
             })
         } else {
             // Try to execute directly
-            let result = sandbox.run_with_timeout(&full_str, &[], Some(timeout))?;
+            let result = sandbox.run_with_timeout(&full_str, &[], Some(timeout), nonce_val)?;
             Ok(ToolResult {
                 tool_call_id: "test_run".to_string(),
-                success: true,
+                success: result.success,
                 output: result.output,
             })
         }

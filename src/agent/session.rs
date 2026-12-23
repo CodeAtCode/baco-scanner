@@ -5,6 +5,7 @@ use crate::agent::tool_schema::{ToolRegistry, default_tools};
 use crate::findings::{Severity, VulnerabilityFinding};
 use crate::llm::{ChatResponse, LlmClient, ToolSchema};
 use async_trait::async_trait;
+use rand;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -44,6 +45,7 @@ pub struct AgentSession {
     max_turns: u32,
     progress_cb: ProgressCallback,
     project_root: PathBuf,
+    nonce: String,
 }
 
 impl AgentSession {
@@ -53,6 +55,12 @@ impl AgentSession {
         project_root: &std::path::Path,
         progress_cb: ProgressCallback,
     ) -> Self {
+        let nonce = format!(
+            "{}:{}:{}",
+            chrono::Utc::now().format("%Y%m%d"),
+            chrono::Utc::now().format("%H%M%S"),
+            rand::random::<u32>()
+        );
         Self {
             client: Box::new(client),
             tool_registry: default_tools(config.run_compiled_code),
@@ -60,6 +68,7 @@ impl AgentSession {
             max_turns: config.max_turns,
             progress_cb,
             project_root: project_root.to_path_buf(),
+            nonce,
         }
     }
 
@@ -162,6 +171,7 @@ impl AgentSession {
                             turn,
                             self.max_turns,
                             "Turn",
+                            Some(self.nonce.clone()),
                         )
                         .await;
 
@@ -291,6 +301,9 @@ impl AgentSession {
                             tools_used,
                             sink_reached: false,
                             reached_anchor: None,
+                            nonce: String::new(),
+                            compiled: false,
+                            test_passed: false,
                         });
                     }
                     break;
@@ -448,6 +461,7 @@ impl AgentSession {
                             turn,
                             self.max_turns,
                             "Verify",
+                            Some(self.nonce.clone()),
                         )
                         .await;
 
@@ -490,6 +504,7 @@ impl AgentSession {
         let verdict = parse_agent_verdict(
             final_content.as_deref().unwrap_or(""),
             test_run_output.as_deref(),
+            &self.nonce,
         );
 
         // Extract fields before borrowing verdict for resolve_verification_outcome
@@ -511,6 +526,9 @@ impl AgentSession {
             tools_used,
             sink_reached,
             reached_anchor,
+            nonce: verdict.nonce,
+            compiled: verdict.compiled,
+            test_passed: verdict.test_passed,
         })
     }
 }
@@ -534,6 +552,7 @@ pub struct AgentVerdict {
     pub log: String,
     pub sink_reached: bool,
     pub reached_anchor: Option<(String, u32)>,
+    pub nonce: String,
 }
 
 /// Outcome of an agent verification run: the status to record and the notes to keep.
@@ -571,7 +590,11 @@ pub fn resolve_verification_outcome(
 /// Accepts both JSON envelope and key=value protocol for compiled/test_passed.
 /// The REACHED marker is parsed from the test process output (`test_run_output`),
 /// never from model text — it is runtime evidence, not self-report.
-pub fn parse_agent_verdict(content: &str, test_run_output: Option<&str>) -> AgentVerdict {
+pub fn parse_agent_verdict(
+    content: &str,
+    test_run_output: Option<&str>,
+    expected_nonce: &str,
+) -> AgentVerdict {
     let trimmed = content.trim();
     let json_candidate = trimmed
         .strip_prefix("```json")
@@ -592,20 +615,35 @@ pub fn parse_agent_verdict(content: &str, test_run_output: Option<&str>) -> Agen
             .and_then(|v| v.as_str())
             .map(str::to_string)
             .unwrap_or_else(|| content.to_string());
+        // Extract nonce from JSON
+        let nonce = obj
+            .get("nonce")
+            .and_then(|v| v.as_str())
+            .map(String::from)
+            .unwrap_or_default();
         AgentVerdict {
             compiled: flag("compiled"),
             test_passed: flag("test_passed"),
             log,
             sink_reached: false,
             reached_anchor: None,
+            nonce,
         }
     } else {
+        // Extract nonce from key=value format
+        let nonce = content
+            .split_whitespace()
+            .find(|s| s.starts_with("nonce="))
+            .and_then(|s| s.strip_prefix("nonce="))
+            .map(String::from)
+            .unwrap_or_default();
         AgentVerdict {
             compiled: content.contains("compiled=true"),
             test_passed: content.contains("test_passed=true"),
             log: content.to_string(),
             sink_reached: false,
             reached_anchor: None,
+            nonce,
         }
     };
 
@@ -620,10 +658,30 @@ pub fn parse_agent_verdict(content: &str, test_run_output: Option<&str>) -> Agen
         {
             if let Some(colon_pos) = marker.find(':') {
                 let file_part = marker["REACHED ".len()..colon_pos].trim();
-                let line_part = &marker[colon_pos + 1..];
-                if let Ok(line) = line_part.trim().parse::<u32>() {
-                    verdict.sink_reached = true;
-                    verdict.reached_anchor = Some((file_part.to_string(), line));
+                let rest = &marker[colon_pos + 1..];
+
+                // Parse line number from rest (e.g., "42 nonce=abc123def456")
+                let line_part = rest.split_whitespace().next().unwrap_or("");
+                if let Ok(line) = line_part.parse::<u32>() {
+                    // Parse nonce from marker if present
+                    let marker_nonce = rest
+                        .split_whitespace()
+                        .skip(1) // Skip line number
+                        .find(|s| s.starts_with("nonce="))
+                        .and_then(|s| s.strip_prefix("nonce="))
+                        .map(String::from)
+                        .unwrap_or_default();
+
+                    // FAIL CLOSED: expected_nonce must be non-empty AND match exactly
+                    // If expected_nonce is empty (construction site), we can never verify
+                    // a marker — sink_reached stays false to prevent forgery.
+                    if expected_nonce.is_empty() {
+                        // Empty expected_nonce = verification impossible, never accept
+                    } else if marker_nonce == expected_nonce {
+                        verdict.sink_reached = true;
+                        verdict.reached_anchor = Some((file_part.to_string(), line));
+                        verdict.nonce = marker_nonce;
+                    }
                 }
             }
         }

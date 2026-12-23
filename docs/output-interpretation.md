@@ -58,13 +58,12 @@ The confidence refinement phase applies boosts and penalties:
 
 | Factor | Adjustment |
 |--------|------------|
-| High/Critical severity + base >0.7 | +0.15 |
-| LLM verification confirmed | +0.05 |
+| High/Critical severity + base >0.7 | +0.05 |
+| LLM verification confirmed | +0.15 |
 | Multi-source confirmation (>1 detector) | +0.1 |
 | Cross-file reachability confirmed | +0.08 |
-| CVE pattern match | +0.1 |
-| False-positive pattern detected | -0.1 |
-| Never-submit/risky pattern | -0.15 |
+| False-positive pattern detected | -0.2 |
+| Never-submit/risky pattern | ×0.1 multiplier (confidence × 0.1) |
 | Test/vendor code | -0.1 to -0.15 |
 | Verification failed | -0.1 |
 

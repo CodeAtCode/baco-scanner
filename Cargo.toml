@@ -28,9 +28,6 @@ async-trait = "0.1"
 # CLI
 clap = { version = "4", features = ["derive"] }
 
-# Colored output
-colored = "3.1"
-
 # Progress
 indicatif = "0.17"
 
@@ -74,6 +71,7 @@ chrono = { version = "0.4", features = ["serde"] }
 # Hashing
 sha2 = "0.10"
 hex = "0.4"
+rand = "0.8"
 which = "6"
 dirs = "5"
 
@@ -115,6 +113,10 @@ path = "tests/unit/semgrep_ruleset_cpe_tests.rs"
 [[test]]
 name = "integration_tests"
 path = "tests/integration/mod.rs"
+
+[[test]]
+name = "coverage_small_modules_standalone"
+path = "tests/coverage_small_modules_standalone_tests.rs"
 
 [profile.release]
 opt-level = 3

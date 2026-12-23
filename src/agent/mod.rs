@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub type ProgressCallback = Box<dyn Fn(String) + Send + Sync>;
 
 pub use session::AgentSession;
+pub use session::{AgentVerdict, parse_agent_verdict, resolve_verification_outcome};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCall {
@@ -42,6 +43,12 @@ pub struct AgentFinding {
     pub sink_reached: bool,
     #[serde(default)]
     pub reached_anchor: Option<(String, u32)>,
+    #[serde(default)]
+    pub nonce: String,
+    #[serde(default)]
+    pub compiled: bool,
+    #[serde(default)]
+    pub test_passed: bool,
 }
 
 impl AgentFinding {
@@ -72,12 +79,13 @@ impl AgentFinding {
         // MARKER PROTOCOL: Construct evidence with PoC gates from runtime execution output.
         // The gates (compiled, test_passed, sink_reached) come from the test_run tool's stdout.
         // The anchor (file:line) comes from the REACHED marker printed when execution reaches the sink.
+        // Nonce verification: BACO_NONCE must match the value injected into the PoC process.
         //
         // detail format: "compiled={b} test_passed={b} sink_reached={b} anchor={file}:{line}"
         // When anchor is None, omit the anchor token.
         let mut detail = format!(
             "compiled={} test_passed={} sink_reached={}",
-            self.sink_reached, self.sink_reached, self.sink_reached,
+            self.compiled, self.test_passed, self.sink_reached,
         );
 
         // Add anchor if available
@@ -113,7 +121,7 @@ impl AgentFinding {
                 f.confidence_score,
                 Some(format!(
                     "compiled={} test_passed={} sink_reached={}",
-                    self.sink_reached, self.sink_reached, self.sink_reached
+                    self.compiled, self.test_passed, self.sink_reached
                 )),
                 &f.file_path,
                 f.line_number.unwrap_or(0),

@@ -459,7 +459,7 @@ fn test_write_findings_json_include_rejected_true_object_shape() {
 
     // Pass a config with include_rejected enabled
     let mut config = crate::fixtures::create_minimal_config();
-    config.output.include_rejected = true;
+    config.output.include_rejected = Some(true);
     let result = write_findings_json(
         &findings,
         &rejected,
@@ -529,7 +529,7 @@ fn test_write_findings_json_summary_total_findings() {
 
     // Pass a config with include_rejected to get summary
     let mut config = crate::fixtures::create_minimal_config();
-    config.output.include_rejected = true;
+    config.output.include_rejected = Some(true);
     let result = write_findings_json(&findings, &[], output_path, None, Some(&config), None, None);
 
     assert!(result.is_ok());

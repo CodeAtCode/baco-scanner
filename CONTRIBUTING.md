@@ -1,6 +1,6 @@
 # Contributing to BACO
 
-Welcome! BACO (Bug Analysis & Cross-reference Orchestrator) is a research-backed SAST scanner that augments static analysis with LLM-powered discovery across a 23-phase pipeline. Sponsored by [Regolo.AI](https://regolo.ai), this project integrates techniques from 31 academic papers to detect vulnerabilities with higher accuracy than traditional tools.
+Welcome! BACO (Bug Analysis & Cross-reference Orchestrator) is a research-backed SAST scanner that augments static analysis with LLM-powered discovery across a 16-phase pipeline. Sponsored by [Regolo.AI](https://regolo.ai), this project integrates techniques from 36 academic papers to detect vulnerabilities with higher accuracy than traditional tools.
 
 ## Getting Started
 
@@ -46,7 +46,7 @@ Welcome! BACO (Bug Analysis & Cross-reference Orchestrator) is a research-backed
 
 ## Code Standards
 
-- **Rust 1.74+ MSRV**: Do not use APIs stabilized after Rust 1.74. The `rust-version` field in `Cargo.toml` enforces this.
+- **Rust 1.85+ MSRV**: Do not use APIs stabilized after Rust 1.85. The `rust-version` field in `Cargo.toml` enforces this.
 - **Zero clippy warnings**: All code must pass `cargo clippy --all-targets -- -D warnings`.
 - **All tests must pass**: No commits when tests fail.
 - **No inline test modules**: `#[cfg(test)]` blocks are forbidden in `src/`. All tests go in `tests/unit/` or `tests/integration/`.

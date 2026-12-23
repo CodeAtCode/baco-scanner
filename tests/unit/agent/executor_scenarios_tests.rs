@@ -156,6 +156,7 @@ async fn test_execute_single_file_read() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -194,6 +195,7 @@ async fn test_execute_single_file_write() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -232,6 +234,7 @@ async fn test_execute_single_test_compile() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -282,6 +285,7 @@ async fn test_execute_multiple_tools_sequential() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -331,6 +335,7 @@ async fn test_execute_tools_unique_tracking() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -392,6 +397,7 @@ async fn test_execute_all_five_tools() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -431,6 +437,7 @@ async fn test_execute_tool_unknown_tool_name() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -467,6 +474,7 @@ async fn test_execute_tool_file_read_missing_file() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -514,6 +522,7 @@ async fn test_execute_tool_mixed_success_failure() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -550,6 +559,7 @@ async fn test_execute_empty_tool_calls() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -590,6 +600,7 @@ async fn test_execute_tool_with_null_id() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -625,6 +636,7 @@ async fn test_execute_tool_with_empty_arguments() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -654,6 +666,7 @@ async fn test_execute_with_many_turns_parameters() {
         15,
         50,
         "Agent Turn",
+        None,
     )
     .await;
 
@@ -694,6 +707,7 @@ async fn test_file_write_path_capture_with_subdir() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -731,6 +745,7 @@ async fn test_test_compile_path_capture_with_subdir() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -768,6 +783,7 @@ async fn test_file_write_missing_path_argument() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -804,6 +820,7 @@ async fn test_test_compile_missing_source_path_argument() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -839,6 +856,7 @@ async fn test_message_flow_preserves_initial_messages() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -867,6 +885,7 @@ async fn test_message_content_formatting() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 
@@ -998,6 +1017,7 @@ async fn test_executor_with_minimal_registry() {
         1,
         10,
         "Turn",
+        None,
     )
     .await;
 

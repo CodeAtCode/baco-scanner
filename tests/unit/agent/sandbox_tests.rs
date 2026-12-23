@@ -130,7 +130,7 @@ fn test_run_with_timeout_success() {
     let tmpdir = tempfile::tempdir().unwrap();
     let sandbox = ToolSandbox::new(tmpdir.path().to_path_buf(), 30);
 
-    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], Some(5));
+    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], Some(5), None);
     assert!(result.is_ok());
     let tool_result = result.unwrap();
     assert!(tool_result.success);
@@ -142,7 +142,7 @@ fn test_run_with_timeout_failure() {
     let tmpdir = tempfile::tempdir().unwrap();
     let sandbox = ToolSandbox::new(tmpdir.path().to_path_buf(), 30);
 
-    let result = sandbox.run_with_timeout("false", &[], Some(5));
+    let result = sandbox.run_with_timeout("false", &[], Some(5), None);
     assert!(result.is_ok());
     let tool_result = result.unwrap();
     assert!(!tool_result.success);
@@ -229,7 +229,7 @@ fn test_run_with_timeout_nonexistent_command() {
     let tmpdir = tempfile::tempdir().unwrap();
     let sandbox = ToolSandbox::new(tmpdir.path().to_path_buf(), 30);
 
-    let result = sandbox.run_with_timeout("nonexistent_cmd_xyz", &[], Some(1));
+    let result = sandbox.run_with_timeout("nonexistent_cmd_xyz", &[], Some(1), None);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("spawn"));
 }
@@ -239,7 +239,7 @@ fn test_run_with_timeout_default_timeout() {
     let tmpdir = tempfile::tempdir().unwrap();
     let sandbox = ToolSandbox::new(tmpdir.path().to_path_buf(), 5); // 5 second default
 
-    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], None); // No override
+    let result = sandbox.run_with_timeout("/bin/echo", &["hello"], None, None); // No override
     assert!(result.is_ok());
     let tool_result = result.unwrap();
     assert!(tool_result.success);
@@ -278,7 +278,8 @@ fn test_no_core_dump_on_child_crash() {
 
     // Run a Python script that calls os.abort() to trigger a crash
     // The child process should NOT be able to write a core dump
-    let result = sandbox.run_with_timeout("python3", &["-c", "import os; os.abort()"], Some(10));
+    let result =
+        sandbox.run_with_timeout("python3", &["-c", "import os; os.abort()"], Some(10), None);
 
     // The child should crash (non-zero exit), but the call itself should succeed
     assert!(

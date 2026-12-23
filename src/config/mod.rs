@@ -430,8 +430,9 @@ pub struct OutputConfig {
     pub dir: String,
     #[serde(default)]
     pub evidence_gate: bool,
+    /// Option<bool> allows presets to disable features (presence = explicit value)
     #[serde(default)]
-    pub include_rejected: bool,
+    pub include_rejected: Option<bool>,
 }
 
 /// Citation verification gate: deterministic checks that report citations
@@ -491,6 +492,10 @@ pub fn default_max_turns() -> u32 {
 
 pub fn default_tool_timeout() -> u64 {
     30
+}
+
+pub fn default_max_tool_timeout() -> u64 {
+    300
 }
 
 pub fn default_true() -> bool {

@@ -236,7 +236,7 @@ enabled = false
 
 BACO supports single or multiple models per phase. When multiple models are configured, they are used in round-robin fashion to distribute load across different models/providers.
 
-**Default temperature:** `0.0` (deterministic — repeated scans of an unchanged tree produce comparable findings; set an explicit value when you want sampling variance)
+**Default temperature:** `0.5` (deterministic — repeated scans of an unchanged tree produce comparable findings; set an explicit value when you want sampling variance)
 
 **Default max_reasoning_tokens:** unset (`None` — no cap unless configured)
 
@@ -275,8 +275,8 @@ Timeout configuration operates at two levels:
 | Per-phase | `[llm.phases.<phase>] timeout_secs` | `Option<u64>` | `None` | When set, overrides the global timeout for that phase |
 
 **Runtime behavior:**
-- HTTP request timeout: `Duration::from_secs(timeout_secs)` (source: `src/llm/mod.rs:236`)
-- Connection timeout: Fixed at 10 seconds (source: `src/llm/mod.rs:192`)
+- HTTP request timeout: `Duration::from_secs(timeout_secs)` (source: `post_chat_request` uses `.timeout()`)
+- Connection timeout: Fixed at 10 seconds (source: `get_client()` creates client with `connect_timeout(Duration::from_secs(10))`)
 - Default runtime timeout (if no config provided): 30 seconds (source: `src/llm/mod.rs:170`)
 
 **What value `0` means:** Setting `timeout_secs = 0` results in `Duration::from_secs(0)`, which causes an immediate timeout on every request. Use only for testing.
@@ -356,7 +356,7 @@ A **separate verification phase** that uses an embedded security agent with tool
 - **file_write**: Create proof-of-concept test cases
 - **run_test**: Execute tests to verify exploitability
 
-The agent automatically removes false positives when tests pass, reducing noise in the final report. This phase runs **after** Validate (Phase 9) and **before** Ticket Cross-Reference (Phase 11).
+The agent automatically removes false positives when tests pass, reducing noise in the final report. This phase runs **after** LlmDiscovery (Phase 6) and **before** Validate (Phase 8).
 
 ## Prompt Customization
 
@@ -585,26 +585,6 @@ then a final call picks one label. Increases LLM cost ~5x.
 [policy_sampling]
 enabled = false
 samples = 4
-```
-
-### VulnLLM-R Agent Scaffold (P2.5)
-
-Builds 3-path call-graph context + function-lookup tool per target for
-agent-assisted analysis.
-
-| Field            | Type | Default | Description                    |
-|------------------|------|---------|--------------------------------|
-| `enabled`        | bool | false   | Enable agent scaffold          |
-| `max_rounds`     | int  | 5       | Max agent conversation rounds  |
-| `paths_per_target`| int | 3       | Call-graph paths per target    |
-
-```toml
-[agent_scaffold]
-enabled = false
-max_rounds = 5
-paths_per_target = 3
-```
-
 ### Truncated Generation (P2.1)
 
 Caps reasoning tokens before forcing the final answer. Configured in the `[llm]` section.
@@ -638,18 +618,16 @@ auto_level = false
 
 ### Citation Verification Gate
 
-Deterministic verification that report citations (file paths + line ranges) match the scanned source tree before rendering. Findings failing the check have confidence halved and a note added.
+Deterministic verification that report citations (file paths + line ranges) match the scanned source tree before rendering. Findings failing the check have confidence left untouched and a note added.
 
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `enabled` | bool | `false` | Enable citation verification gate |
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `enabled` | bool | `true` | Enable citation verification gate |
 
 ```toml
 [citation_verification]
-enabled = false
+enabled = true
 ```
-
-See [`docs/argus-analysis.md`](argus-analysis.md) for the technique rationale.
 
 ### Prior-Runs Store
 
@@ -690,8 +668,6 @@ secret_storage = "vault"
 risk_tolerance = "low"
 severity_rules = { "XSS" = "Critical", "SQLi" = "Critical" }
 ```
-
-See [`docs/argus-analysis.md`](argus-analysis.md) for technique #5 (prompt calibration).
 
 ### Domain-Routed Hunt Prompts
 
@@ -850,6 +826,7 @@ A key set in your `config.toml` wins over the same key in the preset, so a prese
 | `django`           | Django web application audit                    | python                |
 | `laravel`          | Laravel web application audit                   | php                   |
 | `cpp`              | C/C++ security audit (memory safety, command injection) | cpp           |
+| `php`              | Generic PHP (non-WordPress) audit             | php                   |
 | `litellm`          | LiteLLM proxy codebase                          | python                |
 | `oss-python`       | Generic OSS Python project                      | python                |
 | `oss-monorepo`     | Polyglot OSS monorepo                           | python, rust          |
@@ -1001,27 +978,12 @@ The `[eval]` section configures the detection-regression suite run by `baco eval
 floor = 0.9
 ```
 
-## Agent Scaffold
-
-The `[agent_scaffold]` section configures the call-graph-guided agent scaffold used during security-agent verification.
-
-| Key                 | Type | Default | Description                                          |
-| ------------------- | ---- | ------- | ---------------------------------------------------- |
-| `enabled`           | bool | `false` | Enables the agent scaffold modules                   |
-| `max_rounds`        | u8   | built-in | Maximum interaction rounds per target function      |
-| `paths_per_target`  | u8   | built-in | Number of call-graph paths to sample per target     |
-
-```toml
-[agent_scaffold]
-enabled = false
-```
-
 ## Citation Verification
 
 The `[citation_verification]` section controls verification that finding citations (file + line) actually resolve in the target source.
 
 A citation that does not resolve gets `verification_status = failed` and a note
-in `verification_notes`. The finding is kept and its confidence is left alone:
+in `verification_notes`. The finding is kept and its confidence is left untouched:
 confidence is the model's own estimate, and multiplying it by a constant
 corrupts that estimate without saying anything about how wrong the citation is.
 Whether failed findings reach the report is decided by

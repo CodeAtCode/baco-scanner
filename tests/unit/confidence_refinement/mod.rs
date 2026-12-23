@@ -10,7 +10,7 @@
 //! - Special regex characters
 //! - Overlapping patterns
 
-mod inline_migrated_tests;
+mod inline_hygiene_tests;
 mod mutation_boundary_tests;
 mod mutation_verification_tests;
 mod pattern_edge_cases_tests;

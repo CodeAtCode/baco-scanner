@@ -1,6 +1,7 @@
 //! Prompt Template Engine for BACO
 //!
-//! Provides template-based prompts for all 11 scanner phases with:
+//! Provides template-based prompts for the scanner phases that use one
+//! (12 bundled templates) with:
 //! - Default prompts loaded from `prompts/phases/*.md` files
 //! - Config override support via [phases.phase_name] sections
 //! - Template variable substitution

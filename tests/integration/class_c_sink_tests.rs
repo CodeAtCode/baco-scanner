@@ -1,4 +1,4 @@
-// Lane 4: Class C method-call sink e2e regression tests
+//! Class C method-call sink e2e regression tests
 //
 // These tests verify that the php preset's custom rules detect
 // template rendering sinks (CWE-79/95) in PHP code.
@@ -10,8 +10,8 @@ mod tests {
     use baco::preset::load_preset;
     use baco::semgrep::SemgrepRunner;
 
-    const VULNERABLE_FIXTURE: &str = "tests/fixtures/lane4/class_c_method_call_sink.php";
-    const SAFE_FIXTURE: &str = "tests/fixtures/lane4/class_c_safe.php";
+    const VULNERABLE_FIXTURE: &str = "tests/fixtures/class_c_sink/class_c_method_call_sink.php";
+    const SAFE_FIXTURE: &str = "tests/fixtures/class_c_sink/class_c_safe.php";
     const EXPECTED_RULE_ID: &str = "php-template-render-sink-high";
 
     /// Check if semgrep binary is available on the system

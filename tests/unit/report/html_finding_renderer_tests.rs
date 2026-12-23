@@ -19,6 +19,49 @@ fn make_finding(
 // render_finding Tests - Severity Levels
 // ============================================================================
 
+use baco::report::html::finding_renderer::render_finding;
+
+// Report-side fixture helper (3-arg, fixed id) from the former
+// report_html_finding_renderer_tests.rs; its tests call make_finding_legacy.
+
+fn make_finding_legacy(severity: Severity, file: &str, line: Option<u32>) -> VulnerabilityFinding {
+    VulnerabilityFinding {
+        id: "test-1".to_string(),
+        title: "Test Finding".to_string(),
+        description: "Test description".to_string(),
+        severity,
+        confidence_score: 0.8,
+        cwe_id: None,
+        file_path: file.to_string(),
+        line_number: line,
+        code_snippet: None,
+        diff_hunk: None,
+        recommendation: None,
+        code_location: None,
+        sources: vec!["test".to_string()],
+        commit_reference: None,
+        ticket_reference: None,
+        priority_score: None,
+        cross_file_references: None,
+        related_finding_ids: None,
+        verification_status: None,
+        verification_notes: None,
+        verification_error: None,
+        agent_evidence_path: None,
+        security_issue: None,
+        poc_code: None,
+        mitigation_code: None,
+        poc_format: None,
+        llm_model: None,
+        agent_mode: false,
+        statement_range: None,
+        triage_verdict: None,
+        evidence: vec![],
+        verification_tier: None,
+        verification_gate_answers: None,
+    }
+}
+
 #[test]
 fn test_render_finding_critical_severity() {
     let finding = make_finding("f1", Severity::Critical, "src/main.rs", Some(42));
@@ -66,10 +109,6 @@ fn test_render_finding_info_severity() {
     assert!(html.contains("Info"));
 }
 
-// ============================================================================
-// render_finding Tests - Line Number Handling
-// ============================================================================
-
 #[test]
 fn test_render_finding_with_line_number() {
     let finding = make_finding("f6", Severity::High, "src/test.rs", Some(42));
@@ -95,10 +134,6 @@ fn test_render_finding_line_zero() {
 
     assert!(html.contains(":0"));
 }
-
-// ============================================================================
-// render_finding Tests - CWE Badge
-// ============================================================================
 
 #[test]
 fn test_render_finding_with_cwe_id() {
@@ -134,10 +169,6 @@ fn test_render_finding_cwe_id_twice() {
         "CWE-89 should appear at least twice (header and meta)"
     );
 }
-
-// ============================================================================
-// render_finding Tests - Confidence Score
-// ============================================================================
 
 #[test]
 fn test_render_finding_high_confidence() {
@@ -216,10 +247,6 @@ fn test_render_finding_confidence_very_high() {
     assert!(html.contains("100"));
 }
 
-// ============================================================================
-// render_finding Tests - Code Snippet
-// ============================================================================
-
 #[test]
 fn test_render_finding_with_code_snippet() {
     let mut finding = make_finding("f19", Severity::High, "src/test.rs", Some(10));
@@ -248,10 +275,6 @@ fn test_render_finding_empty_code_snippet() {
 
     assert!(html.contains("code-snippet-single"));
 }
-
-// ============================================================================
-// render_finding Tests - Diff Hunk
-// ============================================================================
 
 #[test]
 fn test_render_finding_with_diff_hunk() {
@@ -301,10 +324,6 @@ fn test_render_finding_diff_hunk_with_multiline() {
     assert!(html.contains("added line"));
 }
 
-// ============================================================================
-// render_finding Tests - Recommendation
-// ============================================================================
-
 #[test]
 fn test_render_finding_with_recommendation() {
     let mut finding = make_finding("f26", Severity::Medium, "src/test.rs", Some(10));
@@ -323,10 +342,6 @@ fn test_render_finding_without_recommendation() {
 
     assert!(!html.contains("Recommendation"));
 }
-
-// ============================================================================
-// render_finding Tests - PoC and Mitigation
-// ============================================================================
 
 #[test]
 fn test_render_finding_with_poc_only() {
@@ -380,10 +395,6 @@ fn test_render_finding_poc_format_label() {
 
     assert!(html.contains("Proof of Concept (PYTHON)"));
 }
-
-// ============================================================================
-// render_finding Tests - Triage Verdict
-// ============================================================================
 
 #[test]
 fn test_render_finding_triage_verdict_pass() {
@@ -441,10 +452,6 @@ fn test_render_finding_without_triage_verdict() {
     assert!(!html.contains("triage-badge"));
 }
 
-// ============================================================================
-// render_finding Tests - Agent Mode
-// ============================================================================
-
 #[test]
 fn test_render_finding_agent_mode_with_model() {
     let mut finding = make_finding("f37", Severity::High, "src/test.rs", Some(10));
@@ -492,10 +499,6 @@ fn test_render_finding_not_agent_mode() {
     assert!(!html.contains("agent-badge"));
 }
 
-// ============================================================================
-// render_finding Tests - HTML Escaping / XSS Protection
-// ============================================================================
-
 #[test]
 fn test_render_finding_escapes_html_in_title() {
     let mut finding = make_finding("f41", Severity::High, "src/test.rs", Some(10));
@@ -539,10 +542,6 @@ fn test_render_finding_escapes_html_in_recommendation() {
     assert!(!html.contains("<b>"));
 }
 
-// ============================================================================
-// render_finding Tests - Sources
-// ============================================================================
-
 #[test]
 fn test_render_finding_with_single_source() {
     let mut finding = make_finding("f45", Severity::High, "src/test.rs", Some(10));
@@ -569,10 +568,6 @@ fn test_render_finding_with_multiple_sources() {
     assert!(html.contains("manual"));
 }
 
-// ============================================================================
-// render_finding Tests - Finding ID Generation
-// ============================================================================
-
 #[test]
 fn test_render_finding_generates_unique_id_by_position() {
     let finding1 = make_finding("f47", Severity::High, "src/test.rs", Some(10));
@@ -592,10 +587,6 @@ fn test_render_finding_finding_id_in_uses() {
 
     assert!(html.contains("id=\"finding-42\""));
 }
-
-// ============================================================================
-// render_finding Tests - Additional Metadata Fields
-// ============================================================================
 
 #[test]
 fn test_render_finding_with_priority_score() {
@@ -772,10 +763,6 @@ fn test_render_finding_notes_box_content_test_passed() {
     assert!(html.contains("Test passed"));
 }
 
-// ============================================================================
-// render_finding Tests - Edge Cases
-// ============================================================================
-
 #[test]
 fn test_render_finding_empty_title() {
     let mut finding = make_finding("f58", Severity::High, "src/test.rs", Some(10));
@@ -821,10 +808,6 @@ fn test_render_finding_newlines_in_description() {
     assert!(html.contains("Line 2"));
     assert!(html.contains("Line 3"));
 }
-
-// ============================================================================
-// render_finding Tests - Comprehensive Finding
-// ============================================================================
 
 #[test]
 fn test_render_finding_with_all_fields_populated() {
@@ -885,4 +868,236 @@ fn test_render_finding_with_all_fields_populated() {
     assert!(html.contains("Verification notes"));
     assert!(html.contains("Recommendation"));
     assert!(html.contains("code-snippet-single"));
+}
+
+// ===========================================================================
+// Merged from report_html_finding_renderer_tests.rs. Same-named pairs with
+// identical assertion sets were deduplicated (the top-level versions kept);
+// divergent pairs survive both, the report side suffixed _legacy_fixture.
+// ===========================================================================
+
+#[test]
+fn test_render_finding_with_confidence_high() {
+    let mut finding = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding.confidence_score = 0.95;
+
+    let html = render_finding(&finding, 10);
+
+    assert!(html.contains("confidence-high"));
+    assert!(html.contains("95"));
+}
+
+#[test]
+fn test_render_finding_with_confidence_medium() {
+    let mut finding = make_finding_legacy(Severity::Medium, "src/test.rs", Some(10));
+    finding.confidence_score = 0.5;
+
+    let html = render_finding(&finding, 11);
+
+    assert!(html.contains("confidence-medium"));
+}
+
+#[test]
+fn test_render_finding_with_confidence_low() {
+    let mut finding = make_finding_legacy(Severity::Low, "src/test.rs", Some(10));
+    finding.confidence_score = 0.3;
+
+    let html = render_finding(&finding, 12);
+
+    assert!(html.contains("confidence-low"));
+}
+
+#[test]
+fn test_render_finding_generates_unique_id() {
+    let mut finding1 = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding1.id = "f16".to_string();
+    let mut finding2 = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding2.id = "f17".to_string();
+
+    let html1 = render_finding(&finding1, 0);
+    let html2 = render_finding(&finding2, 1);
+
+    assert!(html1.contains("id=\"finding-0\""));
+    assert!(html2.contains("id=\"finding-1\""));
+}
+
+#[test]
+fn test_render_finding_with_poc_and_mitigation() {
+    let mut finding = make_finding_legacy(Severity::Critical, "src/vuln.rs", Some(25));
+    finding.poc_code = Some("exploit()".to_string());
+    finding.mitigation_code = Some("safe_fix()".to_string());
+    finding.poc_format = Some("rust".to_string());
+
+    let html = render_finding(&finding, 16);
+
+    assert!(html.contains("poc-section"));
+    assert!(html.contains("Proof of Concept"));
+    assert!(html.contains("Mitigation Example"));
+    assert!(html.contains("exploit()"));
+    assert!(html.contains("safe_fix()"));
+}
+
+#[test]
+fn test_render_finding_with_triage_verdict_pass() {
+    let mut finding = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding.triage_verdict = Some(TriageVerdict::Pass);
+
+    let html = render_finding(&finding, 17);
+
+    assert!(html.contains("VERIFIED TP"));
+    assert!(html.contains("triage-badge true-positive"));
+}
+
+#[test]
+fn test_render_finding_with_triage_verdict_kill() {
+    let mut finding = make_finding_legacy(Severity::Medium, "src/test.rs", Some(10));
+    finding.triage_verdict = Some(TriageVerdict::Kill);
+
+    let html = render_finding(&finding, 18);
+
+    assert!(html.contains("FALSE POSITIVE"));
+    assert!(html.contains("triage-badge false-positive"));
+}
+
+#[test]
+fn test_render_finding_with_agent_mode() {
+    let mut finding = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding.agent_mode = true;
+    finding.llm_model = Some("gpt-4".to_string());
+
+    let html = render_finding(&finding, 19);
+
+    assert!(html.contains("agent-badge"));
+    assert!(html.contains("Agent"));
+    assert!(html.contains("gpt-4"));
+}
+
+#[test]
+fn test_render_finding_with_all_metadata() {
+    let finding = VulnerabilityFinding {
+        id: "full-test".to_string(),
+        title: "Comprehensive Test".to_string(),
+        description: "Testing all fields".to_string(),
+        severity: Severity::Critical,
+        confidence_score: 0.95,
+        cwe_id: Some("CWE-89".to_string()),
+        file_path: "src/sql.rs".to_string(),
+        line_number: Some(42),
+        code_snippet: Some("sql.query(user_input)".to_string()),
+        diff_hunk: None,
+        recommendation: Some("Use parameterized queries".to_string()),
+        code_location: None,
+        sources: vec!["semgrep".to_string()],
+        commit_reference: Some("def456".to_string()),
+        ticket_reference: Some("SEC-456".to_string()),
+        priority_score: Some(0.9),
+        cross_file_references: None,
+        related_finding_ids: None,
+        verification_status: Some(VerificationStatus::Confirmed),
+        verification_notes: Some("Confirmed by security team".to_string()),
+        verification_error: None,
+        agent_evidence_path: None,
+        security_issue: None,
+        poc_code: Some("attack_payload()".to_string()),
+        mitigation_code: Some("safe_query()".to_string()),
+        poc_format: Some("python".to_string()),
+        llm_model: Some("claude-3".to_string()),
+        agent_mode: true,
+        statement_range: Some((40, 45)),
+        triage_verdict: Some(TriageVerdict::Pass),
+        evidence: vec![],
+        verification_tier: None,
+        verification_gate_answers: None,
+    };
+
+    let html = render_finding(&finding, 28);
+
+    // Verify key elements are present
+    assert!(html.contains("Comprehensive Test"));
+    assert!(html.contains("Critical"));
+    assert!(html.contains("CWE-89"));
+    assert!(html.contains("sql.rs"));
+    assert!(html.contains(":42"));
+    assert!(html.contains("95"));
+    assert!(html.contains("VERIFIED TP"));
+    assert!(html.contains("agent-badge"));
+    assert!(html.contains("claude-3"));
+    assert!(html.contains("Priority"));
+    assert!(html.contains("SEC-456"));
+    assert!(html.contains("def456"));
+    assert!(html.contains("attack_payload()"));
+    assert!(html.contains("safe_query()"));
+    assert!(html.contains("Statement range"));
+    assert!(html.contains("Verification notes"));
+}
+
+#[test]
+fn test_render_finding_with_id_basic() {
+    use baco::report::html::finding_renderer::render_finding_with_id;
+
+    let finding = make_finding_legacy(Severity::High, "src/test.rs", Some(42));
+    let html = render_finding_with_id(&finding, "custom-id-123");
+
+    assert!(html.contains("id=\"custom-id-123\""));
+    assert!(html.contains("High"));
+    assert!(html.contains("src/test.rs"));
+}
+
+#[test]
+fn test_render_finding_with_id_preserves_all_finding_data() {
+    use baco::report::html::finding_renderer::render_finding_with_id;
+
+    let mut finding = make_finding_legacy(Severity::Critical, "src/vuln.rs", Some(100));
+    finding.title = "Critical Vulnerability".to_string();
+    finding.description = "This is a critical issue".to_string();
+    finding.cwe_id = Some("CWE-89".to_string());
+
+    let html = render_finding_with_id(&finding, "vuln-001");
+
+    assert!(html.contains("id=\"vuln-001\""));
+    assert!(html.contains("Critical Vulnerability"));
+    assert!(html.contains("CWE-89"));
+    assert!(html.contains(":100"));
+}
+
+#[test]
+fn test_render_finding_with_id_different_ids_produce_different_output() {
+    use baco::report::html::finding_renderer::render_finding_with_id;
+
+    let finding = make_finding_legacy(Severity::High, "src/test.rs", Some(42));
+
+    let html1 = render_finding_with_id(&finding, "id-one");
+    let html2 = render_finding_with_id(&finding, "id-two");
+
+    assert!(html1.contains("id=\"id-one\""));
+    assert!(html2.contains("id=\"id-two\""));
+    assert!(!html1.contains("id=\"id-two\""));
+    assert!(!html2.contains("id=\"id-one\""));
+}
+
+// Divergent same-named pair from the former report_html_finding_renderer_tests.rs;
+// kept beside the top-level version because its assertions differ.
+#[test]
+fn test_render_finding_with_cross_file_references_legacy_fixture() {
+    let mut finding = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding.cross_file_references =
+        Some(vec!["src/utils.rs".to_string(), "src/lib.rs".to_string()]);
+
+    let html = render_finding(&finding, 27);
+
+    assert!(html.contains("Cross-file refs"));
+    assert!(html.contains("src/utils.rs"));
+}
+
+// Divergent same-named pair from the former report_html_finding_renderer_tests.rs;
+// kept beside the top-level version because its assertions differ.
+#[test]
+fn test_render_finding_with_multiple_sources_legacy_fixture() {
+    let mut finding = make_finding_legacy(Severity::High, "src/test.rs", Some(10));
+    finding.sources = vec!["semgrep".to_string(), "llm".to_string()];
+
+    let html = render_finding(&finding, 14);
+
+    assert!(html.contains("semgrep"));
+    assert!(html.contains("llm"));
 }

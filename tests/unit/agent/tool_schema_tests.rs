@@ -14,6 +14,8 @@ impl Tool for MockTool {
         &self,
         _args: serde_json::Value,
         _sandbox: &dyn baco::agent::tool_schema::SandboxLike,
+        _project_root: &std::path::Path,
+        _nonce: Option<String>,
     ) -> Result<baco::agent::ToolResult, String> {
         Ok(baco::agent::ToolResult {
             tool_call_id: "mock".to_string(),

@@ -199,7 +199,7 @@ async fn test_enrichment_n_findings_ceil_n_batch() {
     ];
 
     let client = CountingLlmClient::new(responses);
-    let results = enrich_findings_batched(&client, &findings, 8).await;
+    let results = enrich_findings_batched(&client, &findings, 8, None).await;
 
     assert_eq!(
         client.get_call_count(),
