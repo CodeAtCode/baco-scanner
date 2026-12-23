@@ -172,9 +172,8 @@ pub fn parse_json_output(
             .get("extra")
             .and_then(|e| e.get("metadata"))
             .and_then(|m| m.get("cwe"))
-            .and_then(|c| c.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|v| v.as_str())
+            // Rules write it as one string or as a list
+            .and_then(|c| c.as_str().or_else(|| c.as_array()?.first()?.as_str()))
             .map(|s| s.to_string());
 
         let message = result
