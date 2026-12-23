@@ -298,9 +298,11 @@ pub fn parse_json_output(
                 locations.join("\n")
             );
 
+            // The location is part of the id: later phases look findings up by it
             let mut hasher = Sha256::new();
             hasher.update(check_id.as_bytes());
             hasher.update(b"aggregated");
+            hasher.update(format!("{}:{}", first.path, first.line).as_bytes());
             let id = hex::encode(hasher.finalize());
 
             findings.push(VulnerabilityFinding {
